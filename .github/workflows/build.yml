@@ -7,7 +7,7 @@
 #   - 强制覆盖勾选：重新拉取上游该版本，强制重建 build-<版本> 分支
 #   - 同时推送到阿里云 ACR：默认不勾，只推 ghcr；勾选则额外推阿里云
 #   - 使用官方 main 分支最新代码：勾选后忽略版本号，分支 build-main，版本号取 config/app.php 的 version
-#   - 使用自己修复的分支：勾选后忽略版本号与 use_main，直接构建 fix 分支当前内容，版本号取 config/app.php 的 version
+#   - 使用自己修复的分支：勾选后忽略版本号与 use_main，直接构建 fix 分支当前内容，只推 fix 与 fix-<UTC时间> 标签
 #
 # build-<版本> 分支内容 = 官方仓库 netcccyun/toolbox 该 tag 的完整源码（含官方 .github/docker 构建文件）。
 # 构建直接使用分支里的 .github/docker/Dockerfile；创建分支时会把它改为从当前分支源码构建
@@ -195,19 +195,30 @@ jobs:
         id: meta
         env:
           PUSH_ALIYUN: ${{ github.event.inputs.aliyun }}
+          USE_FIX: ${{ github.event.inputs.use_fix }}
           VERSION: ${{ steps.resolve.outputs.version }}
           ALIYUN_REGISTRY: ${{ secrets.ALIYUN_REGISTRY }}
           ALIYUN_REPOSITORY: ${{ secrets.ALIYUN_REPOSITORY }}
         run: |
           image="ghcr.io/$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')"
-          tags="${image}:latest"$'\n'"${image}:v${VERSION}"
+          if [ "$USE_FIX" = "true" ]; then
+              # 构建自己修复的分支：只推 fix 标签与带时间的标签，不动 latest / v<版本号>
+              ts=$(date -u +%Y%m%d-%H%M%S)
+              tags="${image}:fix"$'\n'"${image}:fix-${ts}"
+          else
+              tags="${image}:latest"$'\n'"${image}:v${VERSION}"
+          fi
           if [ "$PUSH_ALIYUN" = "true" ]; then
               if [ -z "$ALIYUN_REGISTRY" ] || [ -z "$ALIYUN_REPOSITORY" ]; then
                   echo "已勾选推送阿里云，但缺少 secrets.ALIYUN_REGISTRY / ALIYUN_REPOSITORY" >&2
                   exit 1
               fi
               aliyun_image="${ALIYUN_REGISTRY}/${ALIYUN_REPOSITORY}"
-              tags="${tags}"$'\n'"${aliyun_image}:latest"$'\n'"${aliyun_image}:v${VERSION}"
+              if [ "$USE_FIX" = "true" ]; then
+                  tags="${tags}"$'\n'"${aliyun_image}:fix"$'\n'"${aliyun_image}:fix-${ts}"
+              else
+                  tags="${tags}"$'\n'"${aliyun_image}:latest"$'\n'"${aliyun_image}:v${VERSION}"
+              fi
           fi
           echo "tags<<EOF" >> "$GITHUB_OUTPUT"
           echo "$tags" >> "$GITHUB_OUTPUT"
