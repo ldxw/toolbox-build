@@ -95,6 +95,13 @@
             <tip>用户等级小于该数字的不会显示该工具</tip>
         </div>
     </div>
+    <div class="layui-form-item" id="seed-token-item" style="display: none">
+        <label class="layui-form-label">刷新密钥:</label>
+        <div class="layui-input-block">
+            <input type="text" id="seed-token-input" placeholder="原版 CI 推送凭证用的密钥，留空则关闭刷新接口" class="layui-input">
+            <tip>对应配置 douyintool_seed_token，需与原版仓库 Secrets 里的 SEED_TOKEN 完全一致。留空表示关闭凭证刷新接口。</tip>
+        </div>
+    </div>
     <div class="layui-form-item" style="display: none">
         <label class="layui-form-label">插件描述:</label>
         <div class="layui-input-block">
@@ -149,6 +156,14 @@
             httpGet('/admin/plugin/get?id=' + getQueryString('id')).then(res => {
                 if (res.status === 'ok') {
                     form.val('plugin-info', res.data);
+                    if (res.data.alias === 'douyintool') {
+                        document.getElementById('seed-token-item').style.display = '';
+                        httpGet('/admin/system/get?key=douyintool_seed_token').then(tokenRes => {
+                            if (tokenRes.status === 'ok' && tokenRes.data) {
+                                document.getElementById('seed-token-input').value = tokenRes.data;
+                            }
+                        });
+                    }
                 }
             })
         })
@@ -158,9 +173,16 @@
             data.field.enable = data.field.enable ? 1 : 0;
             data.field.login = data.field.login ? 1 : 0;
             httpPost('/admin/plugin/edit', data.field).then(res => {
-                if (res.status === 'ok') {
-                    $message.success('保存成功');
+                if (res.status !== 'ok') return false;
+                const tokenItem = document.getElementById('seed-token-item');
+                if (tokenItem && tokenItem.style.display !== 'none') {
+                    const token = document.getElementById('seed-token-input').value;
+                    return httpPost('/admin/system/set', [{key: 'douyintool_seed_token', value: token}])
+                        .then(tokenRes => tokenRes.status === 'ok');
                 }
+                return true;
+            }).then(ok => {
+                if (ok === true) $message.success('保存成功');
             }).finally(() => {
                 layer.closeAll('loading')
             })
