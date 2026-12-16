@@ -1,0 +1,223 @@
+# 手动触发：构建多架构镜像（amd64 / arm64），每个上游版本一个分支存放，标签 latest + v版本号。
+#
+# 用法：Actions → Build Toolbox Image → Run workflow
+#   - 版本号留空：自动取上游 netcccyun/toolbox 最新 tag（如 1.12.0 → 版本 1.12.0）
+#   - 版本号填 1.12 或 v1.12：按该版本构建
+#   - 强制覆盖不勾：若 build-<版本> 分支已存在，直接用该分支构建
+#   - 强制覆盖勾选：重新拉取上游该版本，强制重建 build-<版本> 分支
+#   - 同时推送到阿里云 ACR：默认不勾，只推 ghcr；勾选则额外推阿里云
+#   - 使用官方 main 分支最新代码：勾选后忽略版本号，分支 build-main，版本号取 config/app.php 的 version
+#
+# build-<版本> 分支内容 = 官方仓库 netcccyun/toolbox 该 tag 的完整源码（含官方 .github/docker 构建文件）。
+# 构建直接使用分支里的 .github/docker/Dockerfile；创建分支时会把它改为从当前分支源码构建
+# （官方原版是 wget main.zip，会拉到 main 而不是该 tag，所以替换为 COPY . /usr/src/www）。
+# 镜像默认推送到 ghcr.io/<owner>/<repo>（仓库名转小写），标签 latest + v<版本号>。
+# 勾选「同时推送到阿里云 ACR」时额外推一份到阿里云，需要配置 secrets：
+#   ALIYUN_REGISTRY（如 registry.cn-hangzhou.aliyuncs.com）
+#   ALIYUN_USERNAME / ALIYUN_PASSWORD
+#   ALIYUN_REPOSITORY（如 ldxw/toolbox-build）
+# 需在 Settings → Actions → General 把 Workflow permissions 设为 Read and write，
+# 或配置能写 packages 的 PAT（secrets.GHCR_TOKEN）。首次推送后需在 Packages 页面把镜像可见性改为 Public。
+
+name: Build Toolbox Image
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "版本号（留空则自动取上游最新 tag，例如 1.12 或 v1.12）"
+        required: false
+        default: ""
+      force:
+        description: "强制覆盖（勾选则重新拉上游并重建该版本分支）"
+        required: false
+        type: boolean
+        default: false
+      use_main:
+        description: "使用官方 main 分支最新代码（勾选后忽略版本号，分支 build-main）"
+        required: false
+        type: boolean
+        default: false
+      aliyun:
+        description: "同时推送到阿里云 ACR（需配置 secrets：ALIYUN_REGISTRY / ALIYUN_USERNAME / ALIYUN_PASSWORD / ALIYUN_REPOSITORY）"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: build-${{ github.event.inputs.use_main == 'true' && 'main' || github.event.inputs.version || 'latest' }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    env:
+      UPSTREAM_REPO: https://github.com/netcccyun/toolbox.git
+    steps:
+      - name: Checkout toolbox-build
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 解析版本号并准备 build-<版本> 分支
+        id: resolve
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          FORCE: ${{ github.event.inputs.force }}
+          USE_MAIN: ${{ github.event.inputs.use_main }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          read_version() {
+              sed -n "s/.*'version'[[:space:]]*=>[[:space:]]*'\([^']*\)'.*/\1/p" "$1/config/app.php" | head -1
+          }
+
+          if [ "$USE_MAIN" = "true" ]; then
+              # 使用官方 main 分支最新代码：分支固定 build-main，版本号从源码 config/app.php 读取
+              branch="build-main"
+              upstream_ref="main"
+              version=""
+          else
+              # 解析上游 tag：留空 → 最新 tag；填 1.12 或 v1.12 → 精确匹配 1.12 / 1.12.0
+              input="${INPUT_VERSION#v}"
+              all_tags=$(git ls-remote --tags --refs "$UPSTREAM_REPO" 'refs/tags/*' \
+                  | sed 's#.*refs/tags/##' | grep -E '^[0-9]+(\.[0-9]+)*$' | sort -V)
+              if [ -z "$input" ]; then
+                  tag=$(echo "$all_tags" | tail -1)
+              else
+                  escaped=$(echo "$input" | sed 's/\./\\./g')
+                  tag=$(echo "$all_tags" | grep -E "^${escaped}(\.0)?$" | tail -1 || true)
+              fi
+              if [ -z "$tag" ]; then
+                  echo "上游未找到版本 ${input:-latest} 对应的 tag" >&2
+                  exit 1
+              fi
+              version="$tag"
+              branch="build-${version}"
+              upstream_ref="$tag"
+          fi
+
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+
+          # 分支已存在且未勾强制覆盖 → 直接复用该分支
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1 && [ "$FORCE" != "true" ]; then
+              echo "分支 $branch 已存在，跳过上游拉取，直接复用"
+              git fetch origin "+refs/heads/${branch}:refs/remotes/origin/${branch}"
+              git checkout -B "$branch" "origin/$branch"
+              if [ -z "$version" ]; then
+                  version=$(read_version .)
+              fi
+              if [ -z "$version" ]; then
+                  echo "无法从 config/app.php 读取版本号" >&2
+                  exit 1
+              fi
+              echo "version=$version" >> "$GITHUB_OUTPUT"
+              echo "upstream_ref=$upstream_ref" >> "$GITHUB_OUTPUT"
+              exit 0
+          fi
+
+          # 分支不存在或强制覆盖 → 拉官方源码重建该分支
+          echo "upstream_ref=$upstream_ref" >> "$GITHUB_OUTPUT"
+
+          tmp=$(mktemp -d)
+          git clone --depth 1 --branch "$upstream_ref" "$UPSTREAM_REPO" "$tmp/upstream"
+          if [ ! -f "$tmp/upstream/.github/docker/Dockerfile" ]; then
+              echo "上游 ${upstream_ref} 未提供 .github/docker/Dockerfile，无法构建" >&2
+              exit 1
+          fi
+          if [ -z "$version" ]; then
+              version=$(read_version "$tmp/upstream")
+          fi
+          if [ -z "$version" ]; then
+              echo "无法从上游 config/app.php 读取版本号" >&2
+              exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          rm -rf "$tmp/upstream/.git"
+
+          # 适配官方 Dockerfile：构建上下文改为分支根目录，直接从分支源码 COPY
+          df="$tmp/upstream/.github/docker/Dockerfile"
+          sed -i \
+              -e 's#^COPY config/#COPY .github/docker/config/#' \
+              -e 's#^COPY entrypoint\.sh#COPY .github/docker/entrypoint.sh#' \
+              -e 's#^RUN mkdir -p /usr/src .*#COPY . /usr/src/www#' \
+              "$df"
+          if ! grep -q '^COPY \. /usr/src/www$' "$df" || grep -q 'main\.zip' "$df"; then
+              echo "官方 Dockerfile 结构与预期不符，适配失败" >&2
+              exit 1
+          fi
+          printf '.git\n' > "$tmp/upstream/.dockerignore"
+
+          git checkout --orphan "$branch"
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a "$tmp/upstream"/. .
+          git add -A
+          git commit -m "chore(build): 同步上游 toolbox ${upstream_ref}"
+          git push --force origin "$branch"
+          echo "已推送分支 $branch（上游 ${upstream_ref}，版本 ${version}）"
+
+      - name: 解析镜像名
+        id: meta
+        env:
+          PUSH_ALIYUN: ${{ github.event.inputs.aliyun }}
+          VERSION: ${{ steps.resolve.outputs.version }}
+          ALIYUN_REGISTRY: ${{ secrets.ALIYUN_REGISTRY }}
+          ALIYUN_REPOSITORY: ${{ secrets.ALIYUN_REPOSITORY }}
+        run: |
+          image="ghcr.io/$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')"
+          tags="${image}:latest"$'\n'"${image}:v${VERSION}"
+          if [ "$PUSH_ALIYUN" = "true" ]; then
+              if [ -z "$ALIYUN_REGISTRY" ] || [ -z "$ALIYUN_REPOSITORY" ]; then
+                  echo "已勾选推送阿里云，但缺少 secrets.ALIYUN_REGISTRY / ALIYUN_REPOSITORY" >&2
+                  exit 1
+              fi
+              aliyun_image="${ALIYUN_REGISTRY}/${ALIYUN_REPOSITORY}"
+              tags="${tags}"$'\n'"${aliyun_image}:latest"$'\n'"${aliyun_image}:v${VERSION}"
+          fi
+          echo "tags<<EOF" >> "$GITHUB_OUTPUT"
+          echo "$tags" >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: 登录 ghcr.io
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GHCR_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: 登录阿里云 ACR
+        if: github.event.inputs.aliyun == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ secrets.ALIYUN_REGISTRY }}
+          username: ${{ secrets.ALIYUN_USERNAME }}
+          password: ${{ secrets.ALIYUN_PASSWORD }}
+
+      - name: 构建并推送（amd64 + arm64）
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: .github/docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: false
+          sbom: false
+          tags: ${{ steps.meta.outputs.tags }}
+          # 每次运行唯一，打破「下载源码 + composer」等层的缓存
+          build-args: |
+            CACHE_BUST=${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
