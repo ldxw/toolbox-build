@@ -141,6 +141,10 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           rm -rf "$tmp/upstream/.git"
 
+          # 上游自带的 .github/workflows 属于工作流文件，GITHUB_TOKEN 无权推送，
+          # 会触发 "refusing to allow a GitHub App to create or update workflow" 拒绝，直接移除
+          rm -rf "$tmp/upstream/.github/workflows"
+
           # 适配官方 Dockerfile：构建上下文改为分支根目录，直接从分支源码 COPY
           df="$tmp/upstream/.github/docker/Dockerfile"
           sed -i \
