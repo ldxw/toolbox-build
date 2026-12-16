@@ -5,6 +5,7 @@
 #   - 版本号填 1.12 或 v1.12：按该版本构建
 #   - 强制覆盖不勾：若 build-<版本> 分支已存在，直接用该分支构建
 #   - 强制覆盖勾选：重新拉取上游该版本，强制重建 build-<版本> 分支
+#   - 同时推送到 Docker Hub：默认不勾，只推 ghcr；勾选则额外推 Docker Hub（需 secrets DOCKERHUB_USERNAME / DOCKERHUB_TOKEN）
 #   - 同时推送到阿里云 ACR：默认不勾，只推 ghcr；勾选则额外推阿里云
 #   - 使用官方 main 分支最新代码：勾选后忽略版本号，分支 build-main，版本号取 config/app.php 的 version
 #   - 使用自己修复的分支：勾选后忽略版本号与 use_main，直接构建 fix 分支当前内容，只推 fix 与 fix-<UTC时间> 标签
@@ -13,6 +14,7 @@
 # 构建直接使用分支里的 .github/docker/Dockerfile；创建分支时会把它改为从当前分支源码构建
 # （官方原版是 wget main.zip，会拉到 main 而不是该 tag，所以替换为 COPY . /usr/src/www）。
 # 镜像默认推送到 ghcr.io/<owner>/<repo>（仓库名转小写），标签 latest + v<版本号>。
+# 勾选「同时推送到 Docker Hub」时额外推一份到 dockerhub 用户名下的同名仓库（DOCKERHUB_USERNAME/<repo>）。
 # 勾选「同时推送到阿里云 ACR」时额外推一份到阿里云，需要配置 secrets：
 #   ALIYUN_REGISTRY（如 registry.cn-hangzhou.aliyuncs.com）
 #   ALIYUN_USERNAME / ALIYUN_PASSWORD
@@ -49,6 +51,11 @@ on:
         required: false
         type: boolean
         default: false
+      dockerhub:
+        description: "同时推送到 Docker Hub（需配置 secrets：DOCKERHUB_USERNAME / DOCKERHUB_TOKEN）"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -63,6 +70,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       UPSTREAM_REPO: https://github.com/netcccyun/toolbox.git
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
     steps:
       - name: Checkout toolbox-build
         uses: actions/checkout@v4
@@ -195,11 +203,14 @@ jobs:
         id: meta
         env:
           PUSH_ALIYUN: ${{ github.event.inputs.aliyun }}
+          PUSH_DOCKERHUB: ${{ github.event.inputs.dockerhub }}
           USE_FIX: ${{ github.event.inputs.use_fix }}
           VERSION: ${{ steps.resolve.outputs.version }}
           ALIYUN_REGISTRY: ${{ secrets.ALIYUN_REGISTRY }}
           ALIYUN_REPOSITORY: ${{ secrets.ALIYUN_REPOSITORY }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
         run: |
+          repo=$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]' | sed 's#.*/##')
           image="ghcr.io/$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')"
           if [ "$USE_FIX" = "true" ]; then
               # 构建自己修复的分支：只推 fix 标签与带时间的标签，不动 latest / v<版本号>
@@ -207,6 +218,18 @@ jobs:
               tags="${image}:fix"$'\n'"${image}:fix-${ts}"
           else
               tags="${image}:latest"$'\n'"${image}:v${VERSION}"
+          fi
+          if [ "$PUSH_DOCKERHUB" = "true" ]; then
+              if [ -z "$DOCKERHUB_USERNAME" ]; then
+                  echo "已勾选推送 Docker Hub，但缺少 secrets.DOCKERHUB_USERNAME" >&2
+                  exit 1
+              fi
+              hub_image="${DOCKERHUB_USERNAME}/${repo}"
+              if [ "$USE_FIX" = "true" ]; then
+                  tags="${tags}"$'\n'"${hub_image}:fix"$'\n'"${hub_image}:fix-${ts}"
+              else
+                  tags="${tags}"$'\n'"${hub_image}:latest"$'\n'"${hub_image}:v${VERSION}"
+              fi
           fi
           if [ "$PUSH_ALIYUN" = "true" ]; then
               if [ -z "$ALIYUN_REGISTRY" ] || [ -z "$ALIYUN_REPOSITORY" ]; then
@@ -223,6 +246,16 @@ jobs:
           echo "tags<<EOF" >> "$GITHUB_OUTPUT"
           echo "$tags" >> "$GITHUB_OUTPUT"
           echo "EOF" >> "$GITHUB_OUTPUT"
+
+      # 必须在 setup-buildx 之前登录 Docker Hub：buildx 的 docker-container driver 会从 Docker Hub
+      # 拉 moby/buildkit:buildx-stable-1，未登录就是匿名拉取，撞 runner 共享出口 IP 的 429 限流。
+      # 只要配了 DOCKERHUB_USERNAME 就登录（勾不勾推送都登，确保 buildkit 走认证拉取规避 429）。
+      - name: 登录 Docker Hub（避免 buildkit 镜像匿名拉取 429）
+        if: env.DOCKERHUB_USERNAME != ''
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
