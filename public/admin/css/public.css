@@ -68,3 +68,74 @@ body {
     -moz-border-radius: 2em;
     border-radius: 2em
 }
+
+/* ===== 自适应：窄屏通用基线（平板 + 移动，<=1024px） ===== */
+@media screen and (max-width: 1024px) {
+    body { margin: 10px; }
+    .layuimini-main { margin: 5px; }
+    .layuimini-container { max-width: 100%; box-sizing: border-box; }
+
+    /* 搜索表单：inline 元素换行，label 与输入拆成上下两行 */
+    .layuimini-container .table-search-fieldset { padding: 10px; }
+    .table-search-fieldset .layui-form-item { margin-bottom: 0; }
+    .table-search-fieldset .layui-inline {
+        display: block;
+        width: 100%;
+        margin: 0 0 10px 0;
+        box-sizing: border-box;
+    }
+    .table-search-fieldset .layui-form-label {
+        display: block;
+        float: none;
+        width: 100%;
+        text-align: left;
+        box-sizing: border-box;
+        padding: 9px 10px;
+    }
+    .table-search-fieldset .layui-input-inline {
+        display: block;
+        width: 100%;
+        margin: 0;
+        box-sizing: border-box;
+    }
+    .table-search-fieldset .layui-input-inline .layui-input { width: 100%; }
+
+    /* 表格：外层不撑破视口，横向滚动交给 layui 原生 .layui-table-body */
+    .layui-table-view { max-width: 100%; }
+    .layui-table-body { -webkit-overflow-scrolling: touch; }
+}
+
+/* ===== 自适应：移动端增强（<768px） ===== */
+@media screen and (max-width: 767px) {
+    body { margin: 8px; }
+    .layuimini-main { margin: 0; }
+
+    /* 表单标签顶部对齐、输入全宽；同选择器 + !important 覆盖上方固定宽度 */
+    .layuimini-form > .layui-form-item > .layui-form-label {
+        width: 100% !important;
+        display: block;
+        float: none;
+        text-align: left;
+        padding: 6px 0;
+        box-sizing: border-box;
+        line-height: 1.6;
+    }
+    .layuimini-form > .layui-form-item > .layui-input-block {
+        margin-left: 0 !important;
+        width: 100%;
+    }
+    .layuimini-form > .layui-form-item > .layui-input-block .layui-input { width: 100%; }
+
+    /* 必填红点：label 变全宽后改为内联，避免漂到行尾 */
+    .layuimini-form > .layui-form-item > .required:after {
+        position: static;
+        right: auto;
+        left: auto;
+        top: auto;
+        margin-left: 4px;
+    }
+
+    /* 触摸目标增强 */
+    .layuimini-form .layui-input,
+    .layuimini-form .layui-btn { min-height: 40px; }
+}

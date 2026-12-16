@@ -41,6 +41,23 @@
             .error span.triangle {top:70%;right:-3%;border-left:10px solid #535353;border-top:8px solid transparent;border-bottom:8px solid transparent;}
             .error .container-error-404 {height:150px;}
         }
+        @media(max-width:360px) {
+            .error .container-floud {overflow: hidden;}
+            .error .clip:nth-of-type(1) .shadow,.error .clip:nth-of-type(3) .shadow {width:78px;}
+            .error .clip:nth-of-type(2) .shadow {width:64px;}
+            .error .digit {width:62px;height:62px;line-height:62px;font-size:42px;}
+            .error .clip:nth-of-type(1) .digit,.error .clip:nth-of-type(3) .digit {left:0;right:0;}
+        }
+        @media (min-width:768px) and (max-width:1024px) {
+            .error .clip .shadow {height:130px;}
+            .error .clip:nth-of-type(2) .shadow {width:95px;}
+            .error .clip:nth-of-type(1) .shadow,.error .clip:nth-of-type(3) .shadow {width:170px;}
+            .error .digit {width:105px;height:105px;line-height:105px;font-size:82px;}
+            .error h2 {font-size:26px;}
+            .error .msg {top:-140px;left:25%;width:60px;height:60px;line-height:60px;font-size:26px;}
+            .error span.triangle {border-left:15px solid #535353;border-top:12px solid transparent;border-bottom:12px solid transparent;}
+            .error .container-error-404 {margin-top:210px;height:200px;}
+        }
     </style>
 </head>
 <body>
