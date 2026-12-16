@@ -1,6 +1,0 @@
-/.idea
-/.vscode
-/vendor
-.env
-!.env.example
-*.log

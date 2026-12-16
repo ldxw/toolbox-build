@@ -1,0 +1,967 @@
+{extend name="common/plugin_layout" /}
+{block name="title"}{$plugin.title} - {:config_get('title')}{/block}
+{block name="main"}
+<style>
+[v-cloak]{display:none;}
+.dy-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;}
+.dy-tabs .btn{min-width:92px;}
+.dy-card{margin-bottom:16px;}
+.dy-title{display:flex;align-items:center;gap:6px;}
+.dy-hint{color:#8b94a3;font-size:12px;line-height:1.7;}
+.dy-err{color:#e8534a;font-size:13px;margin:8px 0;}
+.dy-empty{color:#9aa3b2;font-size:13px;text-align:center;padding:22px 8px;}
+.dy-loading{color:#5b7de6;font-size:13px;text-align:center;padding:18px 8px;}
+.dy-row-title{width:110px;color:#8b94a3;font-weight:normal;white-space:nowrap;}
+.dy-result-media{max-width:340px;width:100%;display:block;border-radius:4px;background:#0d1117;}
+.dy-images{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;}
+.dy-images img{width:100%;height:110px;object-fit:cover;border-radius:4px;cursor:pointer;background:#eceef2;}
+.dy-stats{display:flex;flex-wrap:wrap;gap:16px;margin:10px 0;}
+.dy-stats div{font-size:12px;color:#8b94a3;}
+.dy-stats b{display:block;font-size:15px;color:#3b4252;}
+.dy-comment{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid #eef0f4;}
+.dy-comment img{width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none;background:#eceef2;}
+.dy-comment .c-body{flex:1;min-width:0;}
+.dy-comment .c-name{font-size:13px;font-weight:600;}
+.dy-comment .c-text{font-size:13px;margin:4px 0;word-break:break-word;}
+.dy-comment .c-meta{font-size:11px;color:#9aa3b2;display:flex;gap:12px;}
+.dy-comment .c-media{margin-top:6px;}
+.dy-comment .c-sticker{width:92px;height:92px;object-fit:contain;border-radius:6px;cursor:pointer;background:#eceef2;}
+.dy-comment .c-image-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:6px;max-width:300px;}
+.dy-comment .c-image-grid img{width:100%;height:80px;object-fit:cover;border-radius:4px;cursor:pointer;background:#eceef2;}
+.dy-author-tag{background:#e8534a;color:#fff;font-size:10px;border-radius:3px;padding:0 4px;margin-left:6px;}
+.dy-reply{margin-left:30px;padding:8px 0;border-top:1px dashed #eef0f4;}
+.dy-hot-item{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid #eef0f4;}
+.dy-hot-no{width:26px;text-align:center;font-weight:700;color:#9aa3b2;flex:none;}
+.dy-hot-no.top{color:#e8534a;}
+.dy-hot-main{flex:1;min-width:0;font-size:13px;}
+.dy-hot-heat{font-size:12px;color:#e8534a;flex:none;}
+.dy-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;}
+.dy-grid .dy-cell{cursor:pointer;border-radius:5px;overflow:hidden;border:1px solid #eef0f4;background:#fff;}
+.dy-grid .dy-cell img{width:100%;height:150px;object-fit:cover;display:block;background:#eceef2;}
+.dy-grid .dy-cell p{font-size:12px;padding:6px;margin:0;height:50px;overflow:hidden;}
+.dy-avatar{width:52px;height:52px;border-radius:50%;object-fit:cover;flex:none;background:#eceef2;}
+.dy-msg-box{height:260px;overflow-y:auto;background:#0f1420;border-radius:5px;padding:10px;color:#cdd3de;font-size:12px;}
+.dy-msg-box p{margin:0 0 6px;word-break:break-word;}
+.dy-msg-box .u{color:#6ea8fe;}
+.dy-cover-wrap{position:relative;}
+.dy-live-badge{display:inline-flex;align-items:center;gap:4px;background:#e8534a;color:#fff;font-size:11px;border-radius:3px;padding:2px 8px;}
+.dy-live-badge .dot{width:6px;height:6px;border-radius:50%;background:#fff;animation:dy-blink 1s infinite;}
+.dy-live-badge.ended{background:#9aa3b2;}
+@keyframes dy-blink{0%,100%{opacity:1}50%{opacity:.25}}
+.dy-tag{display:inline-block;font-size:11px;border-radius:3px;padding:1px 6px;background:#eef3ff;color:#5b7de6;margin-left:6px;}
+.dy-tag.ks{background:#fff0ec;color:#e8534a;}
+.dy-examples{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0 10px;}
+.dy-chip{display:inline-block;border:1px solid #d8deea;background:#fff;color:#5b7de6;border-radius:14px;padding:3px 10px;font-size:12px;line-height:1.5;cursor:pointer;transition:all .15s;}
+.dy-chip:hover{background:#5b7de6;color:#fff;border-color:#5b7de6;}
+</style>
+<div class="container-xl" id="app" v-cloak>
+<div class="col-sm-12 col-md-10 col-xl-8 center-block">
+
+    <div class="card card-preview dy-card">
+        <div class="card-inner mt-3">
+            <div class="nya-title nk-ibx-action-item progress-rating">
+                <span class="nk-menu-text font-weight-bold">{{ pluginTitle }}</span>
+                <span class="dy-tag" :class="apiOk===false?'ks':''" style="margin-left:auto;">
+                    {{ apiOk===null?'接口检测中…':(apiOk?'接口正常':'接口异常') }}
+                </span>
+            </div>
+            <div class="dy-tabs">
+                <button v-for="t in tabs" :key="t.key" class="btn btn-sm"
+                        :class="activeTab===t.key ? 'btn-primary' : 'btn-outline-primary'"
+                        @click="switchTab(t.key)">{{ t.label }}</button>
+            </div>
+
+            <!-- ============ 解析 / 详情 / 评论 ============ -->
+            <div v-show="activeTab==='parse'">
+                <div class="form-group">
+                    <div class="input-group input-group-lg">
+                        <div class="input-group-prepend"><span class="input-group-text">作品链接</span></div>
+                        <input type="text" v-model="parseInput" class="form-control" placeholder="粘贴抖音/快手视频、图集或主页链接" @keyup.enter="doParse" ref="parseInput" autocomplete="off">
+                    </div>
+                </div>
+                <div class="dy-examples">
+                    <span class="dy-hint">示例：</span>
+                    <span class="dy-chip" @click="applyExample('parse', 'https://www.douyin.com/video/7709821996414509305')">抖音视频</span>
+                    <span class="dy-chip" @click="applyExample('parse', 'https://www.douyin.com/note/7711186441636112847')">抖音图文</span>
+                    <span class="dy-chip" @click="applyExample('parse', 'https://v.kuaishou.com/Jni2pYcb 看了这么多快手，还是「小笼包^」最好玩了！')">快手主页</span>
+                </div>
+                <button class="btn btn-dim btn-outline-primary btn-block btn-lg mb-2" @click="doParse" :disabled="parseLoading">
+                    {{ parseLoading ? '解析中…' : '立即解析' }}
+                </button>
+                <div class="dy-err" v-if="parseError">{{ parseError }}</div>
+
+                <div v-if="parseLoading" class="dy-loading">正在解析，请稍候…</div>
+
+                <div v-if="parseResult && !parseLoading" class="card card-preview dy-card mt-3">
+                    <div class="card-inner">
+                        <div class="nya-title nk-ibx-action-item progress-rating mb-2">
+                            <span class="nk-menu-text font-weight-bold">作品详情</span>
+                            <span class="dy-tag" :class="currentPlatform==='kuaishou'?'ks':''">{{ currentPlatform==='kuaishou'?'快手':'抖音' }}</span>
+                        </div>
+                        <table class="table table-hover table-bordered">
+                            <tbody>
+                                <tr>
+                                    <td class="dy-row-title">作者</td>
+                                    <td>
+                                        <div style="display:flex;align-items:center;gap:10px;">
+                                            <img v-if="authorAvatar(parseResult)" :src="authorAvatar(parseResult)" class="dy-avatar" referrerpolicy="no-referrer" alt="">
+                                            <div>
+                                                <div>{{ authorName(parseResult) }}</div>
+                                                <div class="dy-hint" v-if="authorId(parseResult)">{{ authorId(parseResult) }}</div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr v-if="descOf(parseResult)">
+                                    <td class="dy-row-title">标题/描述</td>
+                                    <td style="word-break:break-word;">{{ descOf(parseResult) }}</td>
+                                </tr>
+                                <tr v-if="coverUrl(parseResult)">
+                                    <td class="dy-row-title">封面</td>
+                                    <td>
+                                        <div class="dy-cover-wrap" style="max-width:340px;">
+                                            <img :src="coverUrl(parseResult)" class="dy-result-media" referrerpolicy="no-referrer" alt="封面">
+                                        </div>
+                                        <div class="mt-1">
+                                            <a :href="coverUrl(parseResult)" class="btn btn-sm btn-outline-info" target="_blank" rel="noreferrer">查看</a>
+                                            <a href="JavaScript:;" class="btn btn-sm btn-outline-warning" @click="copyText(coverUrl(parseResult))">复制</a>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr v-if="isImages(parseResult)">
+                                    <td class="dy-row-title">图集</td>
+                                    <td>
+                                        <div class="dy-images">
+                                            <img v-for="(im,idx) in imageList(parseResult)" :key="idx" :src="imgUrl(im)" @click="openUrl(imgUrl(im))" referrerpolicy="no-referrer" alt="图片">
+                                        </div>
+                                        <div class="dy-hint mt-1">共 {{ imageList(parseResult).length }} 张，点击大图查看。</div>
+                                    </td>
+                                </tr>
+                                <tr v-else-if="playUrl(parseResult)">
+                                    <td class="dy-row-title">无水印视频</td>
+                                    <td>
+                                        <video :src="playUrl(parseResult)" controls preload="none" style="max-width:340px;width:100%;border-radius:4px;"></video>
+                                        <div class="mt-1">
+                                            <a :href="playUrl(parseResult)" class="btn btn-sm btn-outline-info" target="_blank" rel="noreferrer">下载</a>
+                                            <a href="JavaScript:;" class="btn btn-sm btn-outline-warning" @click="copyText(playUrl(parseResult))">复制直链</a>
+                                        </div>
+                                        <div class="dy-hint mt-1" v-if="qualitiesOf(parseResult).length>1">共 {{ qualitiesOf(parseResult).length }} 档画质，以上为首选（优先无水印 H.264）。</div>
+                                    </td>
+                                </tr>
+                                <tr v-if="musicUrl(parseResult)">
+                                    <td class="dy-row-title">背景音乐</td>
+                                    <td>
+                                        <audio controls preload="none" :src="musicUrl(parseResult)" style="width:100%;max-width:340px;"></audio>
+                                    </td>
+                                </tr>
+                                <tr v-if="shareUrlOf(parseResult)">
+                                    <td class="dy-row-title">原始作品</td>
+                                    <td><a :href="shareUrlOf(parseResult)" class="btn btn-sm btn-outline-info" target="_blank" rel="noreferrer">在平台打开</a></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <div class="dy-stats">
+                            <div><b>{{ fmt(statsOf(parseResult).digg) }}</b>点赞</div>
+                            <div><b>{{ fmt(statsOf(parseResult).comment) }}</b>评论</div>
+                            <div><b>{{ fmt(statsOf(parseResult).collect) }}</b>收藏</div>
+                            <div><b>{{ fmt(statsOf(parseResult).share) }}</b>分享</div>
+                            <div><b>{{ fmt(statsOf(parseResult).play) }}</b>播放</div>
+                        </div>
+                        <div class="dy-hint">ID {{ parseResult.id || '—' }} <span v-if="fmtTime(parseResult.create_time)"> · {{ fmtTime(parseResult.create_time) }}</span></div>
+                    </div>
+                </div>
+
+                <!-- 评论区 -->
+                <div v-if="parseResult && !parseLoading" class="card card-preview dy-card">
+                    <div class="card-inner">
+                        <div class="nya-title nk-ibx-action-item progress-rating mb-2">
+                            <span class="nk-menu-text font-weight-bold">评论 <span class="dy-hint">({{ fmt(comments.total) }})</span></span>
+                            <button class="btn btn-sm btn-outline-secondary" style="margin-left:auto;" @click="loadComments(true)" :disabled="comments.loading">刷新</button>
+                        </div>
+                        <div v-if="comments.loading && !comments.items.length" class="dy-loading">评论加载中…</div>
+                        <div v-if="comments.error && !comments.items.length" class="dy-err">{{ comments.error }}</div>
+                        <div v-if="!comments.loading && !comments.items.length && !comments.error" class="dy-empty">还没有评论，或评论暂不可见</div>
+                        <div v-for="c in comments.items" :key="c.id || c.cid" class="dy-comment">
+                            <img v-if="commentAvatar(c)" :src="commentAvatar(c)" referrerpolicy="no-referrer" alt="">
+                            <div class="c-body">
+                                <div class="c-name">{{ commentName(c) }}<span v-if="c.is_author" class="dy-author-tag">作者</span></div>
+                                <div class="c-text" v-if="c.text">{{ c.text }}</div>
+                                <div class="c-media" v-if="commentMedia(c).sticker || commentMedia(c).images.length">
+                                    <img v-if="commentMedia(c).sticker" class="c-sticker" :src="commentMedia(c).sticker" @click="openUrl(commentMedia(c).sticker)" referrerpolicy="no-referrer" alt="表情包">
+                                    <div class="c-image-grid" v-if="commentMedia(c).images.length">
+                                        <img v-for="(im,ii) in commentMedia(c).images" :key="ii" :src="im.thumb || im.url" @click="openUrl(im.url)" referrerpolicy="no-referrer" alt="评论图片">
+                                    </div>
+                                </div>
+                                <div class="c-meta">
+                                    <span v-if="fmtTime(c.create_time)">{{ fmtTime(c.create_time) }}</span>
+                                    <span v-if="c.ip_label">{{ c.ip_label }}</span>
+                                    <span v-if="c.likes">赞 {{ fmt(c.likes) }}</span>
+                                </div>
+                                <div v-if="replyTotal(c)>0" style="margin-top:6px;">
+                                    <a href="JavaScript:;" class="dy-hint" @click="toggleReplies(c)">
+                                        {{ repliesMap[c.id] ? '收起回复' : '展开 '+replyTotal(c)+' 条回复' }}
+                                    </a>
+                                    <div v-if="repliesMap[c.id]">
+                                        <div v-if="repliesMap[c.id].loading" class="dy-loading">回复加载中…</div>
+                                        <div v-for="r in repliesMap[c.id].items" :key="r.id || r.cid" class="dy-reply">
+                                            <span class="c-name">{{ commentName(r) }}<span v-if="r.is_author" class="dy-author-tag">作者</span></span>
+                                            <div class="c-text" v-if="r.text">{{ r.text }}</div>
+                                            <div class="c-media" v-if="commentMedia(r).sticker || commentMedia(r).images.length">
+                                                <img v-if="commentMedia(r).sticker" class="c-sticker" :src="commentMedia(r).sticker" @click="openUrl(commentMedia(r).sticker)" referrerpolicy="no-referrer" alt="表情包">
+                                                <div class="c-image-grid" v-if="commentMedia(r).images.length">
+                                                    <img v-for="(im,ii) in commentMedia(r).images" :key="ii" :src="im.thumb || im.url" @click="openUrl(im.url)" referrerpolicy="no-referrer" alt="评论图片">
+                                                </div>
+                                            </div>
+                                            <div class="c-meta"><span v-if="fmtTime(r.create_time)">{{ fmtTime(r.create_time) }}</span></div>
+                                        </div>
+                                        <div v-if="!repliesMap[c.id].loading && !repliesMap[c.id].items.length" class="dy-empty" style="padding:8px;">暂无回复</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div v-if="comments.hasMore" style="text-align:center;margin-top:12px;">
+                            <button class="btn btn-sm btn-outline-primary" @click="loadComments(false)" :disabled="comments.loading">加载更多评论</button>
+                        </div>
+                        <div v-else-if="comments.items.length" class="dy-hint" style="text-align:center;margin-top:12px;">已加载全部评论</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ============ 热榜 ============ -->
+            <div v-show="activeTab==='hot'">
+                <div class="nya-title nk-ibx-action-item progress-rating mb-2">
+                    <span class="nk-menu-text font-weight-bold">抖音热榜</span>
+                    <button class="btn btn-sm btn-outline-secondary" style="margin-left:auto;" @click="loadHot(true)" :disabled="hotLoading">刷新</button>
+                </div>
+                <div v-if="hotLoading && !hotItems.length" class="dy-loading">榜单加载中…</div>
+                <div v-if="hotError && !hotItems.length" class="dy-err">{{ hotError }} <a href="JavaScript:;" @click="loadHot()">重试</a></div>
+                <div v-if="!hotLoading && !hotItems.length && !hotError" class="dy-empty">榜单暂时取不到，稍后再试</div>
+                <div v-for="it in hotItems" :key="it.rank || it.title" class="dy-hot-item">
+                    <span class="dy-hot-no" :class="it.rank<=3?'top':''">{{ it.rank }}</span>
+                    <a class="dy-hot-main" :href="it.url || 'https://www.douyin.com/hot'" target="_blank" rel="noreferrer">
+                        {{ it.title }} <span v-if="it.hot_label" class="dy-tag ks">{{ it.hot_label }}</span>
+                    </a>
+                    <span class="dy-hot-heat">{{ fmt(it.hot_value) }}</span>
+                    <a v-if="topicId(it)" href="JavaScript:;" class="dy-hint" @click="openTopic(it)">话题</a>
+                </div>
+                <div v-if="topicLoading" class="dy-loading">话题作品加载中…</div>
+                <div v-if="topicOpened && !topicLoading" class="card card-preview dy-card mt-3">
+                    <div class="card-inner">
+                        <div class="nya-title nk-ibx-action-item progress-rating mb-2">
+                            <span class="nk-menu-text font-weight-bold">话题代表作品</span>
+                            <button class="btn btn-sm btn-outline-secondary" style="margin-left:auto;" @click="topicOpened=false">关闭</button>
+                        </div>
+                        <div v-if="topicError" class="dy-err">{{ topicError }}</div>
+                        <div v-if="!topicItems.length && !topicError" class="dy-empty">该话题暂无可用作品</div>
+                        <div class="dy-grid">
+                            <div class="dy-cell" v-for="(p,idx) in topicItems" :key="idx" @click="openTopicPost(p)">
+                                <img v-if="postCover(p)" :src="postCover(p)" referrerpolicy="no-referrer" alt="">
+                                <p>{{ postDesc(p) || ('作品 '+(idx+1)) }}</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ============ 用户主页 ============ -->
+            <div v-show="activeTab==='user'">
+                <div class="form-group">
+                    <div class="input-group input-group-lg">
+                        <div class="input-group-prepend"><span class="input-group-text">用户主页</span></div>
+                        <input type="text" v-model="userQuery" class="form-control" placeholder="粘贴用户主页链接或输入 sec_uid / 快手号" @keyup.enter="loadUser" ref="userInput" autocomplete="off">
+                    </div>
+                </div>
+                <div class="dy-examples">
+                    <span class="dy-hint">示例：</span>
+                    <span class="dy-chip" @click="applyExample('user', 'chenhuina888666')">抖音号</span>
+                    <span class="dy-chip" @click="applyExample('user', 'https://v.kuaishou.com/Jni2pYcb 看了这么多快手，还是「小笼包^」最好玩了！')">快手主页</span>
+                    <span class="dy-chip" @click="applyExample('user', 'https://www.douyin.com/user/MS4wLjABAAAAiiaH_jJiRThCKgqmvsRoOsFwb0AZ95XsTrz7BouLjJ5NKr8fglk7XZK_CX1eFcUP')">主页链接</span>
+                </div>
+                <button class="btn btn-dim btn-outline-primary btn-block btn-lg mb-2" @click="loadUser" :disabled="userLoading">
+                    {{ userLoading ? '查询中…' : '查询用户' }}
+                </button>
+                <div class="dy-err" v-if="userError">{{ userError }}</div>
+                <div v-if="userLoading" class="dy-loading">正在查询用户，请稍候…</div>
+
+                <div v-if="userInfo && !userLoading" class="card card-preview dy-card mt-3">
+                    <div class="card-inner">
+                        <div style="display:flex;align-items:center;gap:14px;">
+                            <img v-if="userAvatar(userInfo)" :src="userAvatar(userInfo)" class="dy-avatar" style="width:64px;height:64px;" referrerpolicy="no-referrer" alt="">
+                            <div>
+                                <div style="font-weight:700;font-size:16px;">{{ userName(userInfo) }}</div>
+                                <div class="dy-hint" v-if="userId(userInfo)">{{ userId(userInfo) }}</div>
+                                <div class="dy-hint" v-if="userSignature(userInfo)">{{ userSignature(userInfo) }}</div>
+                            </div>
+                        </div>
+                        <div class="dy-stats">
+                            <div><b>{{ fmt(uField(userInfo,'follower_count','followers')) }}</b>粉丝</div>
+                            <div><b>{{ fmt(uField(userInfo,'following_count','follows')) }}</b>关注</div>
+                            <div><b>{{ fmt(uField(userInfo,'total_favorited','like_count')) }}</b>获赞</div>
+                            <div><b>{{ fmt(uField(userInfo,'aweme_count','photo_count','video_count')) }}</b>作品</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div v-if="userInfo && !userLoading" class="card card-preview dy-card">
+                    <div class="card-inner">
+                        <div class="nya-title nk-ibx-action-item progress-rating mb-2">
+                            <span class="nk-menu-text font-weight-bold">TA 的作品</span>
+                        </div>
+                        <div v-if="postsLoading && !userPosts.length" class="dy-loading">作品加载中…</div>
+                        <div v-if="!postsLoading && !userPosts.length" class="dy-empty">暂无作品，或作品暂不可见</div>
+                        <div class="dy-grid">
+                            <div class="dy-cell" v-for="(p,idx) in userPosts" :key="postId(p)||idx" @click="openPost(p)">
+                                <img v-if="postCover(p)" :src="postCover(p)" referrerpolicy="no-referrer" alt="">
+                                <p>{{ postDesc(p) || ('作品 '+(idx+1)) }}</p>
+                            </div>
+                        </div>
+                        <div v-if="postsHasMore" style="text-align:center;margin-top:12px;">
+                            <button class="btn btn-sm btn-outline-primary" @click="loadPosts(userSecUid,false)" :disabled="postsLoading">加载更多</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ============ 直播 ============ -->
+            <div v-show="activeTab==='live'">
+                <div class="form-group">
+                    <div class="input-group input-group-lg">
+                        <div class="input-group-prepend"><span class="input-group-text">直播间</span></div>
+                        <input type="text" v-model="liveInput" class="form-control" placeholder="粘贴抖音/快手直播间链接或输入房间 ID" @keyup.enter="loadLive" ref="liveInput" autocomplete="off">
+                    </div>
+                </div>
+                <div class="dy-examples">
+                    <span class="dy-hint">示例：</span>
+                    <span class="dy-chip" @click="applyExample('live', 'https://live.douyin.com/646041702694')">抖音直播</span>
+                    <span class="dy-chip" @click="applyExample('live', 'https://v.kuaishou.com/JAMthhkZ 小笼包^的直播很精彩，快来围观！')">快手直播</span>
+                </div>
+                <button class="btn btn-dim btn-outline-primary btn-block btn-lg mb-2" @click="loadLive" :disabled="liveLoading">
+                    {{ liveLoading ? '查询中…' : '查看直播' }}
+                </button>
+                <div class="dy-err" v-if="liveError">{{ liveError }}</div>
+                <div v-if="liveLoading" class="dy-loading">正在获取直播信息…</div>
+
+                <div v-if="liveRoom && !liveLoading" class="card card-preview dy-card mt-3">
+                    <div class="card-inner">
+                        <div class="nya-title nk-ibx-action-item progress-rating mb-2">
+                            <span class="nk-menu-text font-weight-bold">直播信息</span>
+                            <span class="dy-live-badge" :class="isLiveEnded(liveRoom)?'ended':''" style="margin-left:auto;">
+                                <span class="dot" v-if="!isLiveEnded(liveRoom)"></span>{{ liveBadge(liveRoom) }}
+                            </span>
+                        </div>
+                        <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;">
+                            <img v-if="liveCover(liveRoom)" :src="liveCover(liveRoom)" style="width:220px;border-radius:5px;background:#0d1117;" referrerpolicy="no-referrer" alt="直播封面">
+                            <div style="flex:1;min-width:200px;">
+                                <div style="font-weight:700;font-size:15px;">{{ liveTitle(liveRoom) || '直播间' }}</div>
+                                <div class="dy-hint" v-if="liveAnchor(liveRoom)">主播：{{ liveAnchor(liveRoom) }}</div>
+                                <div class="dy-stats">
+                                    <div><b>{{ liveOnline(liveRoom) }}</b>在线</div>
+                                    <div><b>{{ fmt(liveField(liveRoom,'like_count')) }}</b>点赞</div>
+                                </div>
+                                <a v-if="liveWatchUrl(liveRoom)" :href="liveWatchUrl(liveRoom)" class="btn btn-sm btn-outline-info" target="_blank" rel="noreferrer">观看直播</a>
+                                <button class="btn btn-sm" :class="msgPaused?'btn-outline-warning':'btn-outline-secondary'" @click="toggleMsgPoll">
+                                    {{ msgPaused ? '弹幕已暂停（点击继续）' : '弹幕刷新中（点击暂停）' }}
+                                </button>
+                            </div>
+                        </div>
+                        <div class="mt-3">
+                            <div class="nya-title nk-ibx-action-item progress-rating mb-2">
+                                <span class="nk-menu-text font-weight-bold">实时弹幕</span>
+                                <button class="btn btn-sm btn-outline-secondary" style="margin-left:auto;" @click="loadLiveMessages(true)">刷新弹幕</button>
+                            </div>
+                            <div class="dy-msg-box" ref="msgBox">
+                                <p v-for="(m,idx) in liveMessages" :key="idx"><span class="u">{{ msgUser(m) }}：</span>{{ msgText(m) }}</p>
+                                <p v-if="!liveMessages.length" style="color:#8b94a3;">暂无弹幕</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card card-preview dy-card mt-3">
+                <div class="card-inner">
+                    <h6><em class="icon ni ni-info"></em> 工具说明</h6>
+                    <div class="accordion-inner">
+                        <p class="dy-hint">本工具为游客态聚合查询：粘贴抖音/快手作品或主页链接即可解析无水印视频、图集、作者信息与评论；支持抖音热榜、用户主页作品列表与直播间弹幕查看。所有数据实时查询，结果仅供学习研究使用。</p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+</div>
+{/block}
+{block name="script"}
+<script src="{$cdn_cdnjs}vue/2.6.14/vue.min.js"></script>
+<script>
+(function () {
+    'use strict';
+    var ALIAS = '{$plugin.alias}';
+    var API = '/api/' + ALIAS + '/';
+
+    new Vue({
+        el: '#app',
+        data: {
+            pluginTitle: '{$plugin.title}',
+            apiBase: API,
+            apiOk: null,
+            tabs: [
+                {key: 'parse', label: '链接解析'},
+                {key: 'hot', label: '抖音热榜'},
+                {key: 'user', label: '用户主页'},
+                {key: 'live', label: '直播入口'}
+            ],
+            activeTab: 'parse',
+
+            // 解析 / 详情 / 评论
+            parseInput: '',
+            parseLoading: false,
+            parseError: '',
+            parseResult: null,
+            currentId: '',
+            currentPlatform: 'douyin',
+            comments: {items: [], cursor: 0, hasMore: false, total: 0, loading: false, error: ''},
+            repliesMap: {},
+
+            // 热榜
+            hotItems: [],
+            hotLoading: false,
+            hotError: '',
+            topicOpened: false,
+            topicLoading: false,
+            topicError: '',
+            topicItems: [],
+            topicSid: '',
+
+            // 用户
+            userQuery: '',
+            userLoading: false,
+            userError: '',
+            userInfo: null,
+            userPlatform: 'douyin',
+            userSecUid: '',
+            userPosts: [],
+            postsCursor: 0,
+            postsHasMore: false,
+            postsLoading: false,
+
+            // 直播
+            liveInput: '',
+            liveLoading: false,
+            liveError: '',
+            liveRoom: null,
+            livePlatform: 'douyin',
+            liveMessages: [],
+            liveCursor: '',
+            liveExt: '',
+            msgPaused: false,
+            msgTimer: null
+        },
+        mounted: function () {
+            if (this.$refs.parseInput) this.$refs.parseInput.focus();
+            this.checkHealth();
+            this.loadHot(false);
+        },
+        beforeDestroy: function () { this.stopMsgPoll(); },
+        methods: {
+            /* ---------- 通用 ---------- */
+            switchTab: function (key) {
+                this.activeTab = key;
+            },
+            applyExample: function (tab, value) {
+                this.activeTab = tab;
+                if (tab === 'parse') {
+                    this.parseInput = value;
+                    this.doParse();
+                } else if (tab === 'user') {
+                    this.userQuery = value;
+                    this.loadUser();
+                } else if (tab === 'live') {
+                    this.liveInput = value;
+                    this.loadLive();
+                }
+            },
+            callApi: function (method, params, opts) {
+                opts = opts || {};
+                var isPost = opts.method === 'POST';
+                var qs = '';
+                if (opts.query) {
+                    var parts = [];
+                    for (var qk in opts.query) {
+                        if (Object.prototype.hasOwnProperty.call(opts.query, qk) && opts.query[qk] !== undefined && opts.query[qk] !== null && opts.query[qk] !== '') {
+                            parts.push(encodeURIComponent(qk) + '=' + encodeURIComponent(opts.query[qk]));
+                        }
+                    }
+                    if (parts.length) qs = '?' + parts.join('&');
+                }
+                var self = this;
+                return new Promise(function (resolve, reject) {
+                    var ajax = {
+                        url: self.apiBase + method + qs,
+                        type: isPost ? 'POST' : 'GET',
+                        dataType: 'json',
+                        cache: false,
+                        success: function (resp) {
+                            // 后端 msg($status,$message,$data) → {status:'ok'|'error', message, data}
+                            if (resp && typeof resp === 'object' && 'status' in resp &&
+                                (resp.status === 'ok' || resp.status === 'error' || 'data' in resp || 'message' in resp)) {
+                                if (resp.status === 'error') {
+                                    reject(new Error(resp.message || '请求失败'));
+                                    return;
+                                }
+                                resolve(resp.data !== undefined ? resp.data : {});
+                                return;
+                            }
+                            // 兼容 code/msg/data 风格
+                            if (resp && typeof resp === 'object' && 'code' in resp && ('data' in resp || 'msg' in resp || 'message' in resp)) {
+                                var code = resp.code;
+                                if (code !== 0 && code !== 200 && code !== '0' && code !== '200') {
+                                    reject(new Error(resp.msg || resp.message || '请求失败'));
+                                    return;
+                                }
+                                resolve(resp.data);
+                                return;
+                            }
+                            // 顶层即 payload（无包装）
+                            resolve(resp);
+                        },
+                        error: function (xhr) {
+                            var msg = '服务器错误，请稍后重试';
+                            try {
+                                var j = xhr.responseJSON;
+                                if (j) msg = j.message || j.msg || j.error || msg;
+                            } catch (e) {}
+                            reject(new Error(msg));
+                        }
+                    };
+                    if (isPost) {
+                        ajax.contentType = 'application/json;charset=utf-8';
+                        ajax.data = JSON.stringify(params || {});
+                    } else {
+                        ajax.data = params || {};
+                    }
+                    $.ajax(ajax);
+                });
+            },
+            checkHealth: function () {
+                var self = this;
+                this.callApi('health', {}).then(function () { self.apiOk = true; })
+                    .catch(function () { self.apiOk = false; });
+            },
+            pick: function (obj) {
+                for (var i = 1; i < arguments.length; i++) {
+                    var k = arguments[i];
+                    if (obj && obj[k] !== undefined && obj[k] !== null && obj[k] !== '') return obj[k];
+                }
+                return '';
+            },
+            fmt: function (n) {
+                n = Number(n) || 0;
+                if (n >= 100000000) return (n / 100000000).toFixed(1) + '亿';
+                if (n >= 10000) return (n / 10000).toFixed(1) + '万';
+                return String(n);
+            },
+            fmtTime: function (ts) {
+                if (!ts) return '';
+                var num = Number(ts);
+                if (!num) return '';
+                var d = new Date(num * (String(ts).length <= 10 ? 1000 : 1));
+                if (isNaN(d.getTime())) return '';
+                var p = function (x) { return (x < 10 ? '0' : '') + x; };
+                return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+            },
+            copyText: function (t) {
+                if (!t) return;
+                if (typeof copy === 'function') copy(t);
+                else if (navigator.clipboard) navigator.clipboard.writeText(t);
+                layer.msg('复制成功', {icon: 1, time: 800});
+            },
+            openUrl: function (u) { if (u) window.open(u, '_blank', 'noopener'); },
+
+            /* ---------- 作品字段解析 ---------- */
+            isImages: function (a) { return !!(a && (a.type === 'images' || (a.images && a.images.length && !(a.video && (a.video.default_url || (a.video.qualities || []).length))))); },
+            authorOf: function (a) { return (a && (a.author || a.user)) || {}; },
+            authorName: function (a) { return this.pick(this.authorOf(a), 'nickname', 'name') || '平台用户'; },
+            authorAvatar: function (a) { return this.pick(this.authorOf(a), 'avatar', 'avatar_url', 'head'); },
+            authorId: function (a) {
+                var au = this.authorOf(a);
+                return this.pick(au, 'unique_id', 'eid', 'sec_uid') ? ('ID ' + this.pick(au, 'unique_id', 'eid', 'sec_uid')) : '';
+            },
+            descOf: function (a) { return this.pick(a, 'desc', 'title', 'caption'); },
+            coverUrl: function (a) {
+                var c = a && a.cover;
+                if (!c) return '';
+                if (typeof c === 'string') return c;
+                return this.pick(c, 'url', 'url_list');
+            },
+            imageList: function (a) { return (a && a.images) || []; },
+            imgUrl: function (im) {
+                if (!im) return '';
+                if (typeof im === 'string') return im;
+                if (im.url_list) return im.url_list[im.url_list.length - 1] || im.url || '';
+                return this.pick(im, 'url', 'src', 'path');
+            },
+            qualitiesOf: function (a) { return (a && a.video && a.video.qualities) || []; },
+            playUrl: function (a) {
+                if (!a || !a.video) return '';
+                if (a.video.default_url) return a.video.default_url;
+                var qs = a.video.qualities || [];
+                for (var i = 0; i < qs.length; i++) {
+                    if (qs[i] && qs[i].codec === 'H.264' && !qs[i].watermark && qs[i].url) return qs[i].url;
+                }
+                return qs.length && qs[0] ? (qs[0].url || '') : '';
+            },
+            musicUrl: function (a) { return (a && a.music && a.music.url) || ''; },
+            shareUrlOf: function (a) { return this.pick(a, 'share_url', 'url'); },
+            statsOf: function (a) { return (a && a.stats) || {}; },
+
+            /* ---------- 解析 ---------- */
+            doParse: function () {
+                var text = (this.parseInput || '').trim();
+                if (!text) { layer.alert('请输入抖音/快手链接'); return; }
+                var self = this;
+                this.parseLoading = true;
+                this.parseError = '';
+                this.parseResult = null;
+                this.comments = {items: [], cursor: 0, hasMore: false, total: 0, loading: false, error: ''};
+                this.repliesMap = {};
+                this.callApi('parse', {text: text}, {method: 'POST', query: {full: 1}}).then(function (parsed) {
+                    if (!parsed) throw new Error('解析失败，请检查链接');
+                    var platform = parsed.platform || (/(kuaishou|\bks\b|快手)/i.test(text) ? 'kuaishou' : 'douyin');
+                    var type = parsed.type || 'video';
+                    if (type === 'user') {
+                        self.userQuery = parsed.sec_uid || parsed.url || parsed.id || text;
+                        self.activeTab = 'user';
+                        return self.loadUser();
+                    }
+                    var a = parsed.data || null;
+                    if (a) { self.setAweme(a, platform); return; }
+                    return self.openAwemeById(parsed.id, platform);
+                }).catch(function (err) {
+                    self.parseError = err.message || '解析失败';
+                }).then(function () {
+                    self.parseLoading = false;
+                });
+            },
+            setAweme: function (a, platform) {
+                this.currentPlatform = platform || a.platform || 'douyin';
+                this.currentId = a.id || '';
+                this.parseResult = a;
+                this.activeTab = 'parse';
+                this.comments = {
+                    items: [],
+                    cursor: 0,
+                    hasMore: false,
+                    total: (a.stats && a.stats.comment) || 0,
+                    loading: false,
+                    error: ''
+                };
+                this.repliesMap = {};
+                var self = this;
+                this.$nextTick(function () { self.loadComments(true); });
+            },
+            openAwemeById: function (id, platform) {
+                if (!id) return Promise.resolve();
+                var self = this;
+                this.parseLoading = true;
+                this.parseError = '';
+                var method = platform === 'kuaishou' ? 'ksPhoto' : 'aweme';
+                return this.callApi(method, {id: id}).then(function (a) {
+                    self.setAweme(a, platform);
+                }).catch(function (err) {
+                    self.parseError = err.message || '详情获取失败';
+                }).then(function () {
+                    self.parseLoading = false;
+                });
+            },
+
+            /* ---------- 评论 / 回复 ---------- */
+            loadComments: function (reset) {
+                if (!this.parseResult || this.comments.loading) return;
+                if (!reset && !this.comments.hasMore) return;
+                var self = this;
+                var isKs = this.currentPlatform === 'kuaishou';
+                var method = isKs ? 'ksComments' : 'comments';
+                var params = isKs
+                    ? {id: this.currentId, cursor: reset ? '' : this.comments.cursor}
+                    : {id: this.currentId, cursor: reset ? 0 : this.comments.cursor, count: 20, fresh: reset ? 1 : 0};
+                if (reset) { this.comments.items = []; this.comments.error = ''; }
+                this.comments.loading = true;
+                this.callApi(method, params).then(function (d) {
+                    d = d || {};
+                    var list = d.comments || d.items || d.list || [];
+                    self.comments.items = self.comments.items.concat(list);
+                    self.comments.cursor = d.cursor || 0;
+                    self.comments.hasMore = !!d.has_more;
+                    self.comments.total = Math.max(self.comments.total || 0, d.total || 0);
+                    self.comments.error = '';
+                }).catch(function (err) {
+                    self.comments.error = '评论加载失败：' + (err.message || '');
+                }).then(function () {
+                    self.comments.loading = false;
+                });
+            },
+            commentAvatar: function (c) { return this.pick((c && c.user) || {}, 'avatar', 'avatar_url', 'head'); },
+            commentName: function (c) { return this.pick((c && c.user) || {}, 'nickname', 'name') || '用户'; },
+            commentMedia: function (c) {
+                c = c || {};
+                var st = c.sticker;
+                var sticker = '';
+                if (typeof st === 'string') sticker = st;
+                else if (st) sticker = this.pick(st, 'url', 'static_url', 'animate_url');
+                var raw = c.images || c.image_list || [];
+                var images = [];
+                for (var i = 0; i < raw.length; i++) {
+                    var im = raw[i];
+                    var url = this.imgUrl(im);
+                    if (!url) continue;
+                    var thumb = (typeof im === 'object' && (im.thumb || im.thumbnail)) || url;
+                    if (typeof thumb === 'object') thumb = this.imgUrl(thumb);
+                    images.push({url: url, thumb: thumb});
+                }
+                return {sticker: sticker || '', images: images};
+            },
+            replyTotal: function (c) { return Number(this.pick(c, 'reply_total', 'reply_count', 'replies')) || 0; },
+            toggleReplies: function (c) {
+                if (this.repliesMap[c.id]) {
+                    this.$delete(this.repliesMap, c.id);
+                    return;
+                }
+                this.$set(this.repliesMap, c.id, {items: [], cursor: 0, loading: false, error: ''});
+                this.loadReplies(c);
+            },
+            loadReplies: function (c) {
+                var slot = this.repliesMap[c.id];
+                if (!slot || slot.loading) return;
+                var self = this;
+                var isKs = this.currentPlatform === 'kuaishou';
+                var method = isKs ? 'ksReplies' : 'replies';
+                var params = isKs
+                    ? {id: this.currentId, comment_id: c.id, cursor: slot.cursor}
+                    : {id: this.currentId, comment_id: c.id, cursor: slot.cursor, count: 10};
+                slot.loading = true;
+                this.callApi(method, params).then(function (d) {
+                    d = d || {};
+                    slot.items = (d.comments || d.items || d.replies || d.list || []).slice();
+                    slot.cursor = d.cursor || 0;
+                    slot.hasMore = !!d.has_more;
+                }).catch(function (err) {
+                    slot.error = err.message || '回复加载失败';
+                }).then(function () {
+                    slot.loading = false;
+                });
+            },
+
+            /* ---------- 热榜 / 话题 ---------- */
+            loadHot: function (fresh) {
+                var self = this;
+                this.hotLoading = true;
+                this.hotError = '';
+                this.callApi('hot', {platform: 'douyin', fresh: fresh ? 1 : 0}).then(function (d) {
+                    d = d || {};
+                    self.hotItems = d.items || d.list || [];
+                    self.hotError = d.error || '';
+                }).catch(function (err) {
+                    self.hotError = err.message || '榜单加载失败';
+                }).then(function () {
+                    self.hotLoading = false;
+                });
+            },
+            topicId: function (it) { return (it && it.meta && it.meta.id) || (it && it.sentence_id) || ''; },
+            openTopic: function (it) {
+                var sid = this.topicId(it);
+                if (!sid) { layer.msg('该话题暂无代表作品'); return; }
+                this.topicOpened = true;
+                this.topicSid = sid;
+                this.topicItems = [];
+                this.topicError = '';
+                this.topicLoading = true;
+                var self = this;
+                this.callApi('hotTopic', {sentence_id: sid}).then(function (d) {
+                    d = d || {};
+                    if (Array.isArray(d)) { self.topicItems = d; }
+                    else if (d.data) { self.topicItems = [d.data]; }          // msg 包装后：{aweme_id, data:<作品>}
+                    else { self.topicItems = d.items || d.awemes || d.list || []; }
+                }).catch(function (err) {
+                    self.topicError = err.message || '话题加载失败';
+                }).then(function () {
+                    self.topicLoading = false;
+                });
+            },
+            openTopicPost: function (p) {
+                var id = this.pick(p, 'id', 'aweme_id', 'photo_id');
+                if (!id) { layer.msg('该作品暂不可解析'); return; }
+                this.openAwemeById(id, (p && p.platform) || 'douyin');
+            },
+            postCover: function (p) {
+                if (!p) return '';
+                var c = p.cover;
+                if (!c && p.video && p.video.cover) c = p.video.cover;
+                if (!c) return '';
+                if (typeof c === 'string') return c;
+                return this.pick(c, 'url', 'url_list');
+            },
+            postDesc: function (p) { return this.pick(p, 'desc', 'title', 'text') || ''; },
+            postId: function (p) { return this.pick(p, 'id', 'aweme_id', 'photo_id'); },
+
+            /* ---------- 用户 / 作品 ---------- */
+            loadUser: function () {
+                var q = (this.userQuery || '').trim();
+                if (!q) { layer.alert('请输入用户主页链接或 ID'); return Promise.resolve(); }
+                var self = this;
+                var isKs = /(kuaishou|\bks\b|快手)/i.test(q);
+                this.userLoading = true;
+                this.userError = '';
+                this.userInfo = null;
+                this.userPosts = [];
+                this.activeTab = 'user';
+                var method = isKs ? 'ksUser' : 'user';
+                return this.callApi(method, {q: q}).then(function (d) {
+                    d = d || {};
+                    self.userInfo = d.user || (d.profile ? d.profile : d);
+                    self.userPlatform = isKs ? 'kuaishou' : ((self.userInfo && self.userInfo.platform) || 'douyin');
+                    self.userSecUid = self.pick(self.userInfo || {}, 'sec_uid', 'uid', 'user_id', 'eid');
+                    if (isKs) {
+                        self.userPosts = d.posts || d.works || [];
+                        self.postsHasMore = false;
+                    } else {
+                        self.userPosts = d.posts || [];
+                        if (self.userSecUid) return self.loadPosts(self.userSecUid, true);
+                    }
+                }).catch(function (err) {
+                    self.userError = err.message || '查询失败，未找到该账号';
+                }).then(function () {
+                    self.userLoading = false;
+                });
+            },
+            loadPosts: function (secUid, reset) {
+                if (!secUid) return Promise.resolve();
+                if (!reset && this.postsLoading) return Promise.resolve();
+                var self = this;
+                var cursor = reset ? 0 : this.postsCursor;
+                if (reset) { this.userPosts = []; this.postsCursor = 0; this.postsHasMore = false; }
+                this.postsLoading = true;
+                return this.callApi('userPosts', {sec_uid: secUid, cursor: cursor, count: 18}).then(function (d) {
+                    d = d || {};
+                    self.userPosts = self.userPosts.concat(d.posts || d.list || []);
+                    self.postsCursor = d.cursor || 0;
+                    self.postsHasMore = !!d.has_more;
+                }).catch(function (err) {
+                    if (reset) self.userError = err.message || '作品加载失败';
+                }).then(function () {
+                    self.postsLoading = false;
+                });
+            },
+            openPost: function (p) {
+                var id = this.postId(p);
+                if (!id) { layer.msg('该作品暂不可解析'); return; }
+                this.openAwemeById(id, this.userPlatform);
+            },
+            uField: function (u) { return this.pick.apply(this, [u].concat(Array.prototype.slice.call(arguments, 1))); },
+            userAvatar: function (u) { return this.pick(u || {}, 'avatar', 'avatar_url', 'head'); },
+            userName: function (u) { return this.pick(u || {}, 'nickname', 'name') || '平台用户'; },
+            userId: function (u) {
+                var id = this.pick(u || {}, 'unique_id', 'sec_uid', 'eid', 'uid');
+                return id ? ('ID ' + id) : '';
+            },
+            userSignature: function (u) { return this.pick(u || {}, 'signature', 'bio', 'desc'); },
+
+            /* ---------- 直播 / 弹幕 ---------- */
+            extractRid: function (v) {
+                var m = String(v).match(/(\d{6,})/);
+                return m ? m[1] : v;
+            },
+            loadLive: function () {
+                var v = (this.liveInput || '').trim();
+                if (!v) { layer.alert('请输入直播间链接或房间 ID'); return; }
+                var rid = this.extractRid(v);
+                var self = this;
+                this.liveLoading = true;
+                this.liveError = '';
+                this.liveRoom = null;
+                this.liveMessages = [];
+                this.liveCursor = '';
+                this.liveExt = '';
+                this.stopMsgPoll();
+                this.callApi('live', {rid: rid, q: v}).then(function (room) {
+                    if (!room) throw new Error('未获取到直播信息');
+                    self.liveRoom = room;
+                    self.livePlatform = (room.platform || (/(kuaishou|快手)/i.test(v) ? 'kuaishou' : 'douyin'));
+                    self.loadLiveMessages(true);
+                    if (!self.msgPaused) self.startMsgPoll();
+                }).catch(function (err) {
+                    self.liveError = err.message || '直播信息获取失败';
+                }).then(function () {
+                    self.liveLoading = false;
+                });
+            },
+            loadLiveMessages: function (reset) {
+                var room = this.liveRoom;
+                if (!room) return;
+                var self = this;
+                var params = {
+                    rid: (room.web_rid || room.rid || this.extractRid(this.liveInput)),
+                    room_id: room.room_id || '',
+                    cursor: reset ? '' : this.liveCursor,
+                    internal_ext: reset ? '' : this.liveExt
+                };
+                this.callApi('liveMessages', params).then(function (d) {
+                    d = d || {};
+                    var msgs = d.messages || d.list || d.items || [];
+                    if (reset) self.liveMessages = [];
+                    self.liveMessages = self.liveMessages.concat(msgs).slice(-200);
+                    self.liveCursor = d.cursor || self.liveCursor;
+                    self.liveExt = d.internal_ext || d.ext || self.liveExt;
+                    self.$nextTick(function () {
+                        var box = self.$refs.msgBox;
+                        if (box) box.scrollTop = box.scrollHeight;
+                    });
+                }).catch(function () { /* 弹幕轮询失败静默 */ });
+            },
+            startMsgPoll: function () {
+                this.stopMsgPoll();
+                var self = this;
+                this.msgTimer = setInterval(function () {
+                    if (self.activeTab === 'live' && !self.msgPaused) self.loadLiveMessages(false);
+                }, 5000);
+            },
+            stopMsgPoll: function () {
+                if (this.msgTimer) { clearInterval(this.msgTimer); this.msgTimer = null; }
+            },
+            toggleMsgPoll: function () {
+                this.msgPaused = !this.msgPaused;
+                if (this.msgPaused) this.stopMsgPoll();
+                else this.startMsgPoll();
+            },
+            isLiveEnded: function (r) { return !!(r && (r.is_live === false || r.status === 0 || r.ended)); },
+            liveBadge: function (r) { return this.isLiveEnded(r) ? '已结束' : '直播中'; },
+            liveTitle: function (r) { return this.pick(r || {}, 'title', 'name', 'room_name'); },
+            liveAnchor: function (r) { return this.pick((r && (r.anchor || r.user)) || {}, 'nickname', 'name') || this.pick(r || {}, 'nickname', 'anchor_name'); },
+            liveCover: function (r) {
+                var c = r && (r.cover || r.thumbnail || r.avatar);
+                if (!c) return '';
+                if (typeof c === 'string') return c;
+                return this.pick(c, 'url', 'url_list');
+            },
+            liveOnline: function (r) { return (r && (r.online_str || this.fmt(r.online))) || '—'; },
+            liveField: function (r, k) { return this.pick(r || {}, k); },
+            liveWatchUrl: function (r) {
+                var u = this.pick(r || {}, 'share_url', 'url', 'play_url');
+                if (u) return u;
+                var rid = (r && (r.web_rid || r.rid)) || this.extractRid(this.liveInput);
+                if (this.livePlatform === 'kuaishou') return 'https://live.kuaishou.com/u/' + rid;
+                return 'https://live.douyin.com/' + rid;
+            },
+            msgUser: function (m) {
+                if (!m) return '观众';
+                var u = m.user || m.sender || m.nickname || m.user_name;
+                if (typeof u === 'string') return u;
+                return this.pick(u || {}, 'nickname', 'name', 'userName') || '观众';
+            },
+            msgText: function (m) { return this.pick(m || {}, 'text', 'content', 'msg', 'message'); }
+        }
+    });
+})();
+</script>
+{/block}
