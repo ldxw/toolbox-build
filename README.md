@@ -15,11 +15,13 @@
 | 版本号（`version`） | 留空则自动取官方仓库 `netcccyun/toolbox` 最新 tag；可填 `1.12`、`v1.12` 或 `1.12.0` |
 | 强制覆盖（`force`） | 不勾：`build-<版本>` 分支已存在时直接复用该分支构建；勾选：重新拉取官方该版本源码并强制重建分支 |
 | 使用官方 main 分支最新代码（`use_main`） | 不勾（默认）：按版本号/tag 构建；勾选：忽略版本号，分支固定为 `build-main`，拉取官方 `main` 最新代码，镜像版本号取源码 `config/app.php` 中的 `version` |
+| 使用自己修复的分支 fix（`use_fix`） | 不勾（默认）：按上述规则构建；勾选：忽略版本号与 `use_main`，直接构建仓库里 `fix` 分支当前内容，镜像版本号取该分支 `config/app.php` 中的 `version` |
 | 同时推送到阿里云 ACR（`aliyun`） | 不勾（默认）：只推 ghcr；勾选：额外推送一份到阿里云 ACR |
 
 ## 分支存放方式
 
 - 分支名：`build-<上游 tag>`，例如 `build-1.12.0`；勾选 `use_main` 时为固定分支 `build-main`。
+- 自己修复功能用 `fix` 分支：从 `build-main` 拉出，勾选 `use_fix` 时直接构建该分支当前内容（工作流不会覆盖或重建它，改完 `fix` 分支重新触发即可）。
 - 分支内容：官方仓库 `netcccyun/toolbox` 该 tag 的完整源码，含官方的 `.github/docker/` 构建文件。
 - 创建/重建分支时会把官方 `.github/docker/Dockerfile` 的源码获取方式从 `wget main.zip` 改为 `COPY . /usr/src/www`，保证镜像用的是该 tag 的源码而不是 main；对应的 `COPY config/`、`COPY entrypoint.sh` 路径也改为 `.github/docker/` 下。
 - 构建直接使用分支里的 `.github/docker/Dockerfile`，构建上下文为分支根目录。

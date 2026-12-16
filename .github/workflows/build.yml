@@ -7,6 +7,7 @@
 #   - 强制覆盖勾选：重新拉取上游该版本，强制重建 build-<版本> 分支
 #   - 同时推送到阿里云 ACR：默认不勾，只推 ghcr；勾选则额外推阿里云
 #   - 使用官方 main 分支最新代码：勾选后忽略版本号，分支 build-main，版本号取 config/app.php 的 version
+#   - 使用自己修复的分支：勾选后忽略版本号与 use_main，直接构建 fix 分支当前内容，版本号取 config/app.php 的 version
 #
 # build-<版本> 分支内容 = 官方仓库 netcccyun/toolbox 该 tag 的完整源码（含官方 .github/docker 构建文件）。
 # 构建直接使用分支里的 .github/docker/Dockerfile；创建分支时会把它改为从当前分支源码构建
@@ -38,6 +39,11 @@ on:
         required: false
         type: boolean
         default: false
+      use_fix:
+        description: "使用自己修复的分支 fix（勾选后忽略版本号与 use_main）"
+        required: false
+        type: boolean
+        default: false
       aliyun:
         description: "同时推送到阿里云 ACR（需配置 secrets：ALIYUN_REGISTRY / ALIYUN_USERNAME / ALIYUN_PASSWORD / ALIYUN_REPOSITORY）"
         required: false
@@ -49,7 +55,7 @@ permissions:
   packages: write
 
 concurrency:
-  group: build-${{ github.event.inputs.use_main == 'true' && 'main' || github.event.inputs.version || 'latest' }}
+  group: build-${{ github.event.inputs.use_fix == 'true' && 'fix' || github.event.inputs.use_main == 'true' && 'main' || github.event.inputs.version || 'latest' }}
   cancel-in-progress: false
 
 jobs:
@@ -69,6 +75,7 @@ jobs:
           INPUT_VERSION: ${{ github.event.inputs.version }}
           FORCE: ${{ github.event.inputs.force }}
           USE_MAIN: ${{ github.event.inputs.use_main }}
+          USE_FIX: ${{ github.event.inputs.use_fix }}
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
@@ -77,6 +84,23 @@ jobs:
           read_version() {
               sed -n "s/.*'version'[[:space:]]*=>[[:space:]]*'\([^']*\)'.*/\1/p" "$1/config/app.php" | head -1
           }
+
+          if [ "$USE_FIX" = "true" ]; then
+              # 使用自己修复的分支 fix：直接构建该分支当前内容，不再拉取上游
+              branch="fix"
+              git fetch origin "+refs/heads/${branch}:refs/remotes/origin/${branch}"
+              git checkout -B "$branch" "origin/$branch"
+              version=$(read_version .)
+              if [ -z "$version" ]; then
+                  echo "无法从 fix 分支 config/app.php 读取版本号" >&2
+                  exit 1
+              fi
+              echo "branch=$branch" >> "$GITHUB_OUTPUT"
+              echo "version=$version" >> "$GITHUB_OUTPUT"
+              echo "upstream_ref=$branch" >> "$GITHUB_OUTPUT"
+              echo "使用自己修复的分支 $branch（版本 ${version}）"
+              exit 0
+          fi
 
           if [ "$USE_MAIN" = "true" ]; then
               # 使用官方 main 分支最新代码：分支固定 build-main，版本号从源码 config/app.php 读取
