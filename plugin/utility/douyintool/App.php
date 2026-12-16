@@ -20,6 +20,7 @@ use app\Plugin;
 use plugin\utility\douyintool\lib\Douyin;
 use plugin\utility\douyintool\lib\Kuaishou;
 use plugin\utility\douyintool\lib\Proto;
+use plugin\utility\douyintool\lib\Seeds;
 use Throwable;
 
 class App extends Plugin
@@ -119,6 +120,7 @@ class App extends Plugin
                 $health['seed_health'] = $d->seedHealth();
             }
             $health['seeds'] = 0;
+            $health['ck_updated'] = Seeds::updatedAt();
             return $this->ok($health);
         } catch (Throwable $e) {
             return $this->err($e);

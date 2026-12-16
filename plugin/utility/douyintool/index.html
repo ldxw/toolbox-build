@@ -81,6 +81,9 @@
                 <span class="dy-tag" :class="apiOk===false?'ks':''" style="margin-left:12px;">
                     {{ apiOk===null?'接口检测中…':(apiOk?'接口正常':'接口异常') }}
                 </span>
+                <span class="dy-tag" v-if="ckUpdated>0" :class="ckStale?'ks':''" style="margin-left:6px;" :title="ckTitle()">
+                    ck更新：{{ formatCkTime(ckUpdated) }}（{{ ckAgeText }}）
+                </span>
             </div>
             <div class="dy-tabs">
                 <button v-for="t in tabs" :key="t.key" class="btn btn-sm"
@@ -397,9 +400,9 @@
 
             <div class="card card-preview dy-card mt-3">
                 <div class="card-inner">
-                    <h6><em class="icon ni ni-info"></em> 工具说明</h6>
+                    <h6><em class="icon ni ni-info"></em> 工具箱说明</h6>
                     <div class="accordion-inner">
-                        <p class="dy-hint">本工具为游客态聚合查询：粘贴抖音/快手作品或主页链接即可解析无水印视频、图集、作者信息与评论；支持抖音热榜、用户主页作品列表与直播间弹幕查看。所有数据实时查询，结果仅供学习研究使用。</p>
+                        <p class="dy-hint">本工具箱为游客态聚合查询：粘贴抖音/快手作品或主页链接即可解析无水印视频、图集、作者信息与评论；支持抖音热榜、用户主页作品列表与直播间弹幕查看。所有数据实时查询，结果仅供学习研究使用。</p>
                     </div>
                 </div>
             </div>
@@ -423,6 +426,7 @@
             pluginTitle: {:json_encode($plugin.title)},
             apiBase: API,
             apiOk: null,
+            ckUpdated: 0,
             tabs: [
                 {key: 'parse', label: '链接解析'},
                 {key: 'hot', label: '抖音热榜'},
@@ -481,6 +485,22 @@
             this.loadHot(false);
         },
         beforeDestroy: function () { this.stopMsgPoll(); },
+        computed: {
+            ckAgeDays: function () {
+                if (!this.ckUpdated) return 0;
+                return Math.max(0, Math.floor((Date.now() / 1000 - this.ckUpdated) / 86400));
+            },
+            ckAgeText: function () {
+                if (!this.ckUpdated) return '';
+                var d = this.ckAgeDays;
+                if (d === 0) return '今天更新';
+                if (d === 1) return '1 天前';
+                return d + ' 天前';
+            },
+            ckStale: function () {
+                return this.ckUpdated > 0 && this.ckAgeDays > 14;
+            }
+        },
         methods: {
             /* ---------- 通用 ---------- */
             switchTab: function (key) {
@@ -563,8 +583,21 @@
             },
             checkHealth: function () {
                 var self = this;
-                this.callApi('health', {}).then(function () { self.apiOk = true; })
-                    .catch(function () { self.apiOk = false; });
+                this.callApi('health', {}).then(function (d) {
+                    self.apiOk = true;
+                    self.ckUpdated = parseInt((d && d.ck_updated) || 0, 10) || 0;
+                }).catch(function () { self.apiOk = false; });
+            },
+            formatCkTime: function (ts) {
+                if (!ts) return '';
+                var d = new Date(ts * 1000);
+                var p = function (n) { return n < 10 ? '0' + n : '' + n; };
+                return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) +
+                    ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+            },
+            ckTitle: function () {
+                var base = 'ck 最后更新：' + this.formatCkTime(this.ckUpdated);
+                return this.ckStale ? base + '（超过 14 天，建议检查自动更新任务）' : base;
             },
             pick: function (obj) {
                 for (var i = 1; i < arguments.length; i++) {

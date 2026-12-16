@@ -134,6 +134,31 @@ class Seeds
     }
 
     /**
+     * ck 最后更新时间（Unix 秒）。
+     * 优先取 seedRefresh 写进 runtime 文件的 updated；没推送过时回退到内置凭证最晚的 created，
+     * 保证前端总能显示一个时间。
+     */
+    public static function updatedAt(): int
+    {
+        try {
+            if (self::$RUNTIME_FILE === null) {
+                self::$RUNTIME_FILE = app()->getRootPath() . 'runtime/douyintool_seeds.json';
+            }
+            if (is_file(self::$RUNTIME_FILE)) {
+                $data = json_decode((string)file_get_contents(self::$RUNTIME_FILE), true);
+                if (!empty($data['updated'])) return (int)$data['updated'];
+            }
+        } catch (\Throwable $e) {
+            // 回退到内置凭证时间
+        }
+        $latest = 0;
+        foreach (self::$SEEDS as $s) {
+            if (!empty($s['created']) && (int)$s['created'] > $latest) $latest = (int)$s['created'];
+        }
+        return $latest;
+    }
+
+    /**
      * 设备指纹。
      */
     public static function device(): array
