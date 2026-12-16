@@ -103,6 +103,9 @@ body {
     /* 表格：外层不撑破视口，横向滚动交给 layui 原生 .layui-table-body */
     .layui-table-view { max-width: 100%; }
     .layui-table-body { -webkit-overflow-scrolling: touch; }
+
+    /* 安装页步骤条：step.js 内联写死 750px + 200px 左内边距，覆盖为百分比均分 */
+    .lay-step { width: 100% !important; padding-left: 16.66% !important; box-sizing: border-box !important; }
 }
 
 /* ===== 自适应：移动端增强（<768px） ===== */
