@@ -72,6 +72,14 @@ location / {
 docker run --name toolbox -dit -p 8081:80 -v /var/toolbox:/app/www netcccyun/toolbox
 ```
 
+**代码同步开关**：容器首次启动会把镜像内代码复制到挂载卷，之后默认不再覆盖，因此旧数据卷可能挡住新代码。加 `FORCE_SYNC=true` 可让每次启动都强制同步镜像内代码到 `/app/www`（`.env`、上传等卷内独有文件会保留，不会删除）：
+
+```
+docker run --name toolbox -dit -p 8081:80 -v /var/toolbox:/app/www -e FORCE_SYNC=true netcccyun/toolbox:fix
+```
+
+不传该变量或设为 `false` 即为不强制同步。`true/1/yes/on`（大小写均可）视为开启，其它值视为关闭。
+
 从国内镜像地址拉取：
 
 ```
