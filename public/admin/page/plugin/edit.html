@@ -101,7 +101,7 @@
             <div class="layui-form-item">
                 <div class="layui-input-block">
                     <button type="button" class="layui-btn layui-btn-sm layui-btn-normal" id="add-var-btn">+ 添加变量</button>
-                    <tip>任意插件都可在此增删自定义变量，支持「文本 / 下拉选项 / 开关」三种控件。插件内用 config_get('plugin_vars_&lt;路由别名&gt;') 读取（JSON 数组）。密钥、API 地址等配置统一在此设置，不用再改工具站本体。</tip>
+                    <tip>任意插件都可在此增删自定义变量，每行只是一个文本变量名与文本变量值。插件内用 config_get('plugin_vars_&lt;路由别名&gt;') 读取（JSON 数组）。密钥、API 地址等配置统一在此设置，不用再改工具站本体。</tip>
                 </div>
             </div>
             <div id="plugin-vars"></div>
@@ -141,23 +141,7 @@
     <div class="layui-form-item plugin-var-row" data-idx="{{ index }}">
         <div class="layui-input-block" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
             <input type="text" class="layui-input var-name" placeholder="变量名" value="{{ item.name || '' }}" style="flex:0 0 20%;min-width:110px">
-            <select class="var-type" style="flex:0 0 100px;width:100px">
-                <option value="text" {{ (!item.type || item.type === 'text') ? 'selected' : '' }}>文本</option>
-                <option value="switch" {{ item.type === 'switch' ? 'selected' : '' }}>开关</option>
-                <option value="select" {{ item.type === 'select' ? 'selected' : '' }}>下拉</option>
-            </select>
-            {{# if(item.type === 'switch'){ }}
-            <input type="checkbox" class="var-switch" value="1" lay-skin="switch" lay-text="ON|OFF" {{ (item.value == '1' || item.value === true || item.value === 'true') ? 'checked' : '' }}>
-            {{# } else if(item.type === 'select'){ }}
-            <input type="text" class="layui-input var-options" placeholder="候选答案,逗号分隔" value="{{ item.options || '' }}" style="flex:1;min-width:110px">
-            <select class="var-value var-select" style="flex:0 0 20%;min-width:110px">
-                {{# var opts = String(item.options || '').split(','); layui.each(opts, function(i, o){ o = String(o).trim(); if(o){ }}
-                <option value="{{ o }}" {{ o === item.value ? 'selected' : '' }}>{{ o }}</option>
-                {{# } }); }}
-            </select>
-            {{# } else { }}
             <input type="text" class="layui-input var-value" placeholder="变量值" value="{{ item.value || '' }}" style="flex:1;min-width:120px">
-            {{# } }}
             <button type="button" class="layui-btn layui-btn-sm layui-btn-danger var-del">删除</button>
         </div>
     </div>
@@ -188,16 +172,7 @@
             $('#plugin-vars .plugin-var-row').each(function () {
                 var $row = $(this);
                 var name = $.trim($row.find('.var-name').val());
-                var type = $row.find('.var-type').val() || 'text';
-                var item = {name: name, type: type};
-                if (type === 'switch') {
-                    item.value = $row.find('.var-switch').prop('checked') ? '1' : '0';
-                } else if (type === 'select') {
-                    item.options = $row.find('.var-options').val();
-                    item.value = $row.find('.var-select').val() || '';
-                } else {
-                    item.value = $row.find('.var-value').val();
-                }
+                var item = {name: name, value: $row.find('.var-value').val()};
                 if (includeEmpty || name) rows.push(item);
             });
             return rows;
@@ -205,29 +180,8 @@
         function collectVars() { return readVarRows(false); }
         $(document).on('click', '#add-var-btn', function () {
             var rows = readVarRows(true);
-            rows.push({name: '', type: 'text', value: ''});
+            rows.push({name: '', value: ''});
             renderVars(rows);
-        });
-        $(document).on('change', '.var-type', function () {
-            var rows = readVarRows(true);
-            var idx = parseInt($(this).closest('.plugin-var-row').attr('data-idx'), 10);
-            if (!isNaN(idx) && rows[idx]) {
-                rows[idx].type = $(this).val();
-                rows[idx].value = rows[idx].type === 'switch' ? '0' : '';
-            }
-            renderVars(rows);
-        });
-        $(document).on('input', '.var-options', function () {
-            var $inp = $(this), $row = $inp.closest('.plugin-var-row');
-            var cur = $row.find('.var-select').val() || '';
-            var $sel = $row.find('.var-select').empty();
-            String($inp.val() || '').split(',').forEach(function (o) {
-                o = $.trim(o);
-                if (!o) return;
-                $('<option/>', {value: o, text: o}).appendTo($sel);
-            });
-            if (cur) $sel.val(cur);
-            form.render('select');
         });
         $(document).on('click', '.var-del', function () {
             var rows = readVarRows(true);
