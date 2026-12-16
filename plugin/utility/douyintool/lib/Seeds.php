@@ -57,6 +57,41 @@ class Seeds
         'created' => 1797293372,
     ];
 
+    /** runtime 覆盖文件：原版 CI 铸好 ck 后 POST 给 seedRefresh 写入这里 */
+    private static $RUNTIME_FILE = null;
+    /** null=尚未探测；数组=已加载（可能为空表示用内置） */
+    private static $runtime = null;
+
+    /**
+     * 取运行时凭证：优先 runtime/douyintool_seeds.json，缺失或损坏则回退内置 SEEDS。
+     * 一次请求内只读一次文件。
+     */
+    private static function load(): array
+    {
+        if (self::$runtime !== null) return self::$runtime;
+        $seeds = self::$SEEDS;
+        try {
+            if (self::$RUNTIME_FILE === null) {
+                self::$RUNTIME_FILE = app()->getRootPath() . 'runtime/douyintool_seeds.json';
+            }
+            $file = self::$RUNTIME_FILE;
+            if (is_file($file)) {
+                $data = json_decode((string)file_get_contents($file), true);
+                if (!empty($data['seeds']) && is_array($data['seeds'])) {
+                    $valid = [];
+                    foreach ($data['seeds'] as $s) {
+                        if (!empty($s['ttwid']) && !empty($s['uifid'])) $valid[] = $s;
+                    }
+                    if ($valid) $seeds = $valid;
+                }
+            }
+        } catch (\Throwable $e) {
+            // runtime 不可读时静默回退内置凭证
+        }
+        self::$runtime = $seeds;
+        return $seeds;
+    }
+
     /**
      * 返回 3 组游客凭证，每组含 ttwid/uifid/svwebid/webid（另附 id/created）。
      *
@@ -64,7 +99,7 @@ class Seeds
      */
     public static function all(): array
     {
-        return self::$SEEDS;
+        return self::load();
     }
 
     /**
@@ -72,8 +107,9 @@ class Seeds
      */
     public static function get(int $index): array
     {
-        $n = count(self::$SEEDS);
-        return self::$SEEDS[($index % $n + $n) % $n];
+        $seeds = self::load();
+        $n = count($seeds);
+        return $seeds[($index % $n + $n) % $n];
     }
 
     /**
@@ -81,6 +117,19 @@ class Seeds
      */
     public static function hotAc(): array
     {
+        try {
+            if (self::$RUNTIME_FILE === null) {
+                self::$RUNTIME_FILE = app()->getRootPath() . 'runtime/douyintool_seeds.json';
+            }
+            if (is_file(self::$RUNTIME_FILE)) {
+                $data = json_decode((string)file_get_contents(self::$RUNTIME_FILE), true);
+                if (!empty($data['hot_ac']['nonce']) && !empty($data['hot_ac']['signature'])) {
+                    return $data['hot_ac'];
+                }
+            }
+        } catch (\Throwable $e) {
+            // 回退内置
+        }
         return self::$HOT_AC;
     }
 

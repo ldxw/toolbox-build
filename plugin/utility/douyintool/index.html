@@ -53,6 +53,23 @@
 .dy-examples{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0 10px;}
 .dy-chip{display:inline-block;border:1px solid #d8deea;background:#fff;color:#5b7de6;border-radius:14px;padding:3px 10px;font-size:12px;line-height:1.5;cursor:pointer;transition:all .15s;}
 .dy-chip:hover{background:#5b7de6;color:#fff;border-color:#5b7de6;}
+.dy-subtitle{display:flex;align-items:center;gap:6px;margin-bottom:8px;}
+/* ===== 移动端适配：防止长链接/固定宽度撑破窄屏 ===== */
+.dy-card p,.dy-card td,.dy-hint,.c-text,.dy-chip,.dy-hot-main{overflow-wrap:anywhere;word-break:break-word;}
+.dy-card img{max-width:100%;}
+@media (max-width: 576px) {
+    .dy-card .table{table-layout:fixed;}
+    .dy-tabs{gap:5px;}
+    .dy-tabs .btn{min-width:0;flex:1 1 calc(50% - 5px);padding:5px 4px;}
+    .dy-row-title{width:78px;white-space:normal;word-break:break-all;}
+    .dy-comment .c-meta{flex-wrap:wrap;gap:4px 12px;}
+    .dy-reply{margin-left:12px;}
+    .dy-stats{gap:8px 16px;}
+    .dy-grid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;}
+    .dy-grid .dy-cell img{height:110px;}
+    .dy-comment .c-image-grid{max-width:100%;}
+    .dy-examples .dy-chip{max-width:100%;}
+}
 </style>
 <div class="container-xl" id="app" v-cloak>
 <div class="col-sm-12 col-md-10 col-xl-8 center-block">
@@ -61,7 +78,7 @@
         <div class="card-inner mt-3">
             <div class="nya-title nk-ibx-action-item progress-rating">
                 <span class="nk-menu-text font-weight-bold">{{ pluginTitle }}</span>
-                <span class="dy-tag" :class="apiOk===false?'ks':''" style="margin-left:auto;">
+                <span class="dy-tag" :class="apiOk===false?'ks':''" style="margin-left:12px;">
                     {{ apiOk===null?'接口检测中…':(apiOk?'接口正常':'接口异常') }}
                 </span>
             </div>
@@ -94,8 +111,8 @@
 
                 <div v-if="parseResult && !parseLoading" class="card card-preview dy-card mt-3">
                     <div class="card-inner">
-                        <div class="nya-title nk-ibx-action-item progress-rating mb-2">
-                            <span class="nk-menu-text font-weight-bold">作品详情</span>
+                        <div class="dy-subtitle">
+                            <span class="font-weight-bold">作品详情</span>
                             <span class="dy-tag" :class="currentPlatform==='kuaishou'?'ks':''">{{ currentPlatform==='kuaishou'?'快手':'抖音' }}</span>
                         </div>
                         <table class="table table-hover table-bordered">
@@ -174,8 +191,8 @@
                 <!-- 评论区 -->
                 <div v-if="parseResult && !parseLoading" class="card card-preview dy-card">
                     <div class="card-inner">
-                        <div class="nya-title nk-ibx-action-item progress-rating mb-2">
-                            <span class="nk-menu-text font-weight-bold">评论 <span class="dy-hint">({{ fmt(comments.total) }})</span></span>
+                        <div class="dy-subtitle">
+                            <span class="font-weight-bold">评论 <span class="dy-hint">({{ fmt(comments.total) }})</span></span>
                             <button class="btn btn-sm btn-outline-secondary" style="margin-left:auto;" @click="loadComments(true)" :disabled="comments.loading">刷新</button>
                         </div>
                         <div v-if="comments.loading && !comments.items.length" class="dy-loading">评论加载中…</div>
@@ -229,8 +246,8 @@
 
             <!-- ============ 热榜 ============ -->
             <div v-show="activeTab==='hot'">
-                <div class="nya-title nk-ibx-action-item progress-rating mb-2">
-                    <span class="nk-menu-text font-weight-bold">抖音热榜</span>
+                <div class="dy-subtitle">
+                    <span class="font-weight-bold">抖音热榜</span>
                     <button class="btn btn-sm btn-outline-secondary" style="margin-left:auto;" @click="loadHot(true)" :disabled="hotLoading">刷新</button>
                 </div>
                 <div v-if="hotLoading && !hotItems.length" class="dy-loading">榜单加载中…</div>
@@ -247,8 +264,8 @@
                 <div v-if="topicLoading" class="dy-loading">话题作品加载中…</div>
                 <div v-if="topicOpened && !topicLoading" class="card card-preview dy-card mt-3">
                     <div class="card-inner">
-                        <div class="nya-title nk-ibx-action-item progress-rating mb-2">
-                            <span class="nk-menu-text font-weight-bold">话题代表作品</span>
+                        <div class="dy-subtitle">
+                            <span class="font-weight-bold">话题代表作品</span>
                             <button class="btn btn-sm btn-outline-secondary" style="margin-left:auto;" @click="topicOpened=false">关闭</button>
                         </div>
                         <div v-if="topicError" class="dy-err">{{ topicError }}</div>
@@ -304,8 +321,8 @@
 
                 <div v-if="userInfo && !userLoading" class="card card-preview dy-card">
                     <div class="card-inner">
-                        <div class="nya-title nk-ibx-action-item progress-rating mb-2">
-                            <span class="nk-menu-text font-weight-bold">TA 的作品</span>
+                        <div class="dy-subtitle">
+                            <span class="font-weight-bold">TA 的作品</span>
                         </div>
                         <div v-if="postsLoading && !userPosts.length" class="dy-loading">作品加载中…</div>
                         <div v-if="!postsLoading && !userPosts.length" class="dy-empty">暂无作品，或作品暂不可见</div>
@@ -343,15 +360,15 @@
 
                 <div v-if="liveRoom && !liveLoading" class="card card-preview dy-card mt-3">
                     <div class="card-inner">
-                        <div class="nya-title nk-ibx-action-item progress-rating mb-2">
-                            <span class="nk-menu-text font-weight-bold">直播信息</span>
+                        <div class="dy-subtitle">
+                            <span class="font-weight-bold">直播信息</span>
                             <span class="dy-live-badge" :class="isLiveEnded(liveRoom)?'ended':''" style="margin-left:auto;">
                                 <span class="dot" v-if="!isLiveEnded(liveRoom)"></span>{{ liveBadge(liveRoom) }}
                             </span>
                         </div>
                         <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;">
-                            <img v-if="liveCover(liveRoom)" :src="liveCover(liveRoom)" style="width:220px;border-radius:5px;background:#0d1117;" referrerpolicy="no-referrer" alt="直播封面">
-                            <div style="flex:1;min-width:200px;">
+                            <img v-if="liveCover(liveRoom)" :src="liveCover(liveRoom)" style="width:220px;max-width:100%;height:auto;border-radius:5px;background:#0d1117;" referrerpolicy="no-referrer" alt="直播封面">
+                            <div style="flex:1 1 220px;min-width:0;">
                                 <div style="font-weight:700;font-size:15px;">{{ liveTitle(liveRoom) || '直播间' }}</div>
                                 <div class="dy-hint" v-if="liveAnchor(liveRoom)">主播：{{ liveAnchor(liveRoom) }}</div>
                                 <div class="dy-stats">
@@ -365,8 +382,8 @@
                             </div>
                         </div>
                         <div class="mt-3">
-                            <div class="nya-title nk-ibx-action-item progress-rating mb-2">
-                                <span class="nk-menu-text font-weight-bold">实时弹幕</span>
+                            <div class="dy-subtitle">
+                                <span class="font-weight-bold">实时弹幕</span>
                                 <button class="btn btn-sm btn-outline-secondary" style="margin-left:auto;" @click="loadLiveMessages(true)">刷新弹幕</button>
                             </div>
                             <div class="dy-msg-box" ref="msgBox">
@@ -397,13 +414,13 @@
 <script>
 (function () {
     'use strict';
-    var ALIAS = '{$plugin.alias}';
+    var ALIAS = {:json_encode($plugin.alias)};
     var API = '/api/' + ALIAS + '/';
 
     new Vue({
         el: '#app',
         data: {
-            pluginTitle: '{$plugin.title}',
+            pluginTitle: {:json_encode($plugin.title)},
             apiBase: API,
             apiOk: null,
             tabs: [
@@ -718,7 +735,8 @@
                     if (!url) continue;
                     var thumb = (typeof im === 'object' && (im.thumb || im.thumbnail)) || url;
                     if (typeof thumb === 'object') thumb = this.imgUrl(thumb);
-                    images.push({url: url, thumb: thumb});
+                    var imObj = {}; imObj.url = url; imObj.thumb = thumb;
+                    images.push(imObj);
                 }
                 return {sticker: sticker || '', images: images};
             },

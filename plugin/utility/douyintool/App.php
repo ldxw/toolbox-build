@@ -126,6 +126,65 @@ class App extends Plugin
     }
 
     /**
+     * POST /api/seedRefresh —— 原版 CI 铸好 ck 后推送到此处落盘。
+     * body: {token, seeds:[{ttwid,uifid,...}], hot_ac:{nonce,signature,created}}
+     * token 来自 config_get('douyintool_seed_token')，未配置则拒绝任何推送。
+     */
+    public function seedRefresh()
+    {
+        $expected = (string)config_get('douyintool_seed_token', '');
+        if ($expected === '') return $this->fail('未配置 seed token，刷新接口已关闭');
+
+        $p = request()->param();
+        $token = (string)($p['token'] ?? '');
+        if ($token === '' || !hash_equals($expected, $token)) return $this->fail('token 不正确');
+
+        $seeds = $p['seeds'] ?? null;
+        if (!is_array($seeds) || !$seeds) return $this->fail('seeds 不能为空');
+        $valid = [];
+        foreach ($seeds as $s) {
+            if (!is_array($s)) continue;
+            if (empty($s['ttwid']) || empty($s['uifid'])) continue;
+            $valid[] = [
+                'id'       => (string)($s['id'] ?? ('seed' . count($valid))),
+                'ttwid'    => (string)$s['ttwid'],
+                'uifid'    => (string)$s['uifid'],
+                'svwebid'  => (string)($s['svwebid'] ?? 'verify_'),
+                'webid'    => (string)($s['webid'] ?? ''),
+                'created'  => (int)($s['created'] ?? time()),
+            ];
+        }
+        if (!$valid) return $this->fail('seeds 中没有可用的 ttwid/uifid');
+
+        $hotAc = $p['hot_ac'] ?? null;
+        $hot = null;
+        if (is_array($hotAc) && !empty($hotAc['nonce']) && !empty($hotAc['signature'])) {
+            $hot = [
+                'nonce'     => (string)$hotAc['nonce'],
+                'signature' => (string)$hotAc['signature'],
+                'created'   => (int)($hotAc['created'] ?? time()),
+            ];
+        }
+
+        $payload = [
+            'seeds'   => $valid,
+            'hot_ac'  => $hot,
+            'updated' => time(),
+        ];
+        try {
+            $dir = app()->getRootPath() . 'runtime';
+            if (!is_dir($dir)) @mkdir($dir, 0755, true);
+            $file = $dir . DIRECTORY_SEPARATOR . 'douyintool_seeds.json';
+            $tmp = $file . '.tmp';
+            file_put_contents($tmp, json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), LOCK_EX);
+            rename($tmp, $file);
+            return $this->ok(['count' => count($valid), 'updated' => $payload['updated']]);
+        } catch (Throwable $e) {
+            return $this->err($e);
+        }
+    }
+
+    /**
      * POST /api/parse —— 分享链接/口令解析（等价原版 full=1）
      * body: {text}
      * 返回 {platform,type,id,url,sec_uid,data:<作品对象>}
