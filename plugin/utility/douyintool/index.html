@@ -58,6 +58,9 @@
 .dy-card p,.dy-card td,.dy-hint,.c-text,.dy-chip,.dy-hot-main{overflow-wrap:anywhere;word-break:break-word;}
 .dy-card img{max-width:100%;}
 @media (max-width: 576px) {
+    .dy-head{position:static;top:auto;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;width:100%;margin:0 0 12px;padding:8px 10px;white-space:normal;box-sizing:border-box;}
+    .dy-head .nk-menu-text{flex:0 0 100%;font-size:15px;line-height:1.3;}
+    .dy-head .dy-tag{margin-left:0!important;white-space:normal;}
     .dy-card .table{table-layout:fixed;}
     .dy-tabs{gap:5px;}
     .dy-tabs .btn{min-width:0;flex:1 1 calc(50% - 5px);padding:5px 4px;}
@@ -98,7 +101,7 @@
 
     <div class="card card-preview dy-card">
         <div class="card-inner mt-3">
-            <div class="nya-title nk-ibx-action-item progress-rating">
+            <div class="nya-title dy-head nk-ibx-action-item progress-rating">
                 <span class="nk-menu-text font-weight-bold">{{ pluginTitle }}</span>
                 <span class="dy-tag" :class="apiOk===false?'ks':''" style="margin-left:12px;">
                     {{ apiOk===null?'接口检测中…':(apiOk?'接口正常':'接口异常') }}
@@ -515,7 +518,12 @@
         computed: {
             ckAgeDays: function () {
                 if (!this.ckUpdated) return 0;
-                return Math.max(0, Math.floor((Date.now() / 1000 - this.ckUpdated) / 86400));
+                // 按本地日历天算，避免跨午夜后不足 24 小时仍显示「今天更新」
+                var ck = new Date(this.ckUpdated * 1000);
+                var now = new Date();
+                var ckDay = Date.UTC(ck.getFullYear(), ck.getMonth(), ck.getDate());
+                var today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+                return Math.max(0, Math.floor((today - ckDay) / 86400000));
             },
             ckAgeText: function () {
                 if (!this.ckUpdated) return '';

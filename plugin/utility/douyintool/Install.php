@@ -11,7 +11,7 @@ class Install
     public function Install()
     {
         return [
-            'title' => '抖音快手工具箱',
+            'title' => '抖快工具箱',
             'alias' => 'douyintool',
             'class' => 'utility\\douyintool',
             'desc' => '抖音/快手解析、评论、用户、直播、热榜全功能工具（游客态）',
