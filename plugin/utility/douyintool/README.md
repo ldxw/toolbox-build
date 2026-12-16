@@ -17,3 +17,9 @@
 - 抖音作品详情走签名接口 `aweme/detail`；图文作品只返回 `images`、不返回 `url`（避免把配乐 mp3 当视频）。
 - 抖音海外 IP 下分享页 SSR 为空，不能依赖分享页取数。
 - 返回协议为 `{status:'ok'|'error', message, data}`。
+
+## 游客凭证刷新密钥
+
+CI 铸好游客 ck 后 POST 到 `/api/douyintool/seedRefresh` 落盘。刷新接口的 token 在后台
+「插件管理 → 编辑 → 插件变量」里配置，路径固定为：变量名 `seed_token`、类型「文本」、
+变量值填 CI 侧 `TOOLBOX_SEED_TOKEN` 同一个值。保存后即时生效，无需改代码或重建插件包。

@@ -82,6 +82,27 @@ class App extends Plugin
         return $this->fail($message && $message !== '' ? $message : '服务异常，请稍后重试');
     }
 
+    /**
+     * 刷新密钥：读后台「插件变量」里 douyintool 的 seed_token 项。
+     */
+    private function seedToken()
+    {
+        if (function_exists('config_get')) {
+            $raw = (string)config_get('plugin_vars_douyintool', '');
+            if ($raw !== '') {
+                $rows = json_decode($raw, true);
+                if (is_array($rows)) {
+                    foreach ($rows as $row) {
+                        if (is_array($row) && isset($row['name']) && $row['name'] === 'seed_token') {
+                            return trim((string)($row['value'] ?? ''));
+                        }
+                    }
+                }
+            }
+        }
+        return '';
+    }
+
     /** 快手链接特征（文本命中后可精确核对 host，避免抖音链接夹带关键字误判） */
     private function isKuaishouText($text)
     {
@@ -130,11 +151,12 @@ class App extends Plugin
     /**
      * POST /api/seedRefresh —— 原版 CI 铸好 ck 后推送到此处落盘。
      * body: {token, seeds:[{ttwid,uifid,...}], hot_ac:{nonce,signature,created}}
-     * token 来自 config_get('douyintool_seed_token')，未配置则拒绝任何推送。
+     * token 来自后台「插件变量」douyintool 的 seed_token 项。
+     * 未配置则拒绝任何推送。
      */
     public function seedRefresh()
     {
-        $expected = (string)config_get('douyintool_seed_token', '');
+        $expected = $this->seedToken();
         if ($expected === '') return $this->fail('未配置 seed token，刷新接口已关闭');
 
         $p = request()->param();
