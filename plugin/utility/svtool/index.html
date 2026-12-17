@@ -1,0 +1,623 @@
+{extend name="common/plugin_layout" /}
+{block name="title"}{$plugin.title} - {:config_get('title')}{/block}
+{block name="main"}
+<style>
+[v-cloak]{display:none;}
+.sv-wrap{max-width:900px;margin:0 auto;}
+.sv-head{position:static;top:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+.sv-head .nk-menu-text{font-size:16px;font-weight:bold;}
+.sv-hint{color:#8b94a3;font-size:12px;line-height:1.7;}
+.sv-err{color:#e8534a;font-size:13px;margin:8px 0;}
+.sv-empty{color:#9aa3b2;font-size:13px;text-align:center;padding:24px 8px;}
+.sv-loading{color:#5b7de6;font-size:13px;text-align:center;padding:18px 8px;}
+.sv-tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;}
+.sv-tag{display:inline-block;border:1px solid #d8deea;background:#fff;color:#5b7de6;border-radius:14px;padding:3px 11px;font-size:12px;line-height:1.5;cursor:pointer;transition:all .15s;}
+.sv-tag:hover{border-color:#5b7de6;}
+.sv-tag.on{background:#5b7de6;color:#fff;border-color:#5b7de6;}
+.sv-plat{display:inline-flex;align-items:center;gap:5px;border:1px solid #d8deea;background:#fff;color:#5b7de6;border-radius:14px;padding:3px 9px;font-size:12px;line-height:1.5;cursor:pointer;transition:all .15s;user-select:none;}
+.sv-plat:hover{border-color:#5b7de6;}
+.sv-plat.on{background:#5b7de6;color:#fff;border-color:#5b7de6;}
+.sv-plat .sv-dot{width:8px;height:8px;border-radius:50%;flex:none;background:#c2c8d2;box-shadow:0 0 0 2px rgba(0,0,0,.04);}
+.sv-dot.ok{background:#22c55e;}
+.sv-dot.risk{background:#f59e0b;}
+.sv-dot.down{background:#e8534a;}
+.sv-dot.checking{background:#c2c8d2;animation:sv-blink 1s infinite;}
+@keyframes sv-blink{0%,100%{opacity:1}50%{opacity:.3}}
+.sv-dot.bad{cursor:pointer;}
+.sv-legend{font-size:11px;color:#9aa3b2;margin-bottom:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.sv-legend i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:3px;vertical-align:middle;}
+.sv-recheck{margin-left:auto;color:#5b7de6;cursor:pointer;user-select:none;}
+.sv-recheck:hover{text-decoration:underline;}
+.sv-recheck.disabled{color:#b6becb;cursor:default;text-decoration:none;}
+.sv-api{display:flex;align-items:center;gap:6px;margin-bottom:12px;padding:8px 10px;border:1px solid #d8deea;border-radius:4px;font-size:12px;flex-wrap:wrap;}
+.sv-api .sv-api-label{color:#8b94a3;flex:none;}
+.sv-api-btn{padding:3px 12px;border:1px solid #d8deea;border-radius:14px;color:#5b7de6;background:#fff;cursor:pointer;user-select:none;transition:all .15s;}
+.sv-api-btn.on{background:#5b7de6;color:#fff;border-color:#5b7de6;}
+.sv-api-btn.disabled{color:#b6becb;cursor:not-allowed;background:#fff;}
+.sv-api-tip{color:#9aa3b2;margin-left:4px;}
+.sv-input{width:100%;box-sizing:border-box;border:1px solid #d8deea;border-radius:4px;padding:8px 10px;font-size:13px;resize:vertical;min-height:42px;}
+.sv-input:focus{outline:none;border-color:#5b7de6;}
+.sv-row{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;margin:8px 0;}
+.sv-row .lbl{width:72px;flex:none;line-height:32px;font-size:12px;color:#8b94a3;}
+.sv-row .ctl{flex:1;min-width:0;}
+.sv-btn{min-width:96px;}
+.sv-result{margin-top:16px;border-top:1px solid #eef0f4;padding-top:14px;}
+.sv-result-box{background:#f7f9fc;border:1px solid #eef0f4;border-radius:8px;padding:2px 14px;margin-top:8px;}
+.sv-kv{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid #e9edf3;font-size:13px;align-items:flex-start;}
+.sv-kv:last-child{border-bottom:none;}
+.sv-kv .k{width:64px;flex:none;color:#8b94a3;text-align:right;line-height:1.6;}
+.sv-kv .v{flex:1;min-width:0;overflow-wrap:anywhere;word-break:break-word;line-height:1.6;}
+.sv-kv .v img.sv-cover{max-width:220px;max-height:160px;border-radius:6px;display:block;background:#eceef2;}
+.sv-kv .v a{color:#5b7de6;text-decoration:none;}
+.sv-kv .v a:hover{text-decoration:underline;}
+.sv-media{max-width:360px;width:100%;display:block;border-radius:4px;background:#0d1117;margin:8px 0;}
+.sv-dl{display:inline-block;margin:4px 0 8px;padding:6px 16px;background:#5b7de6;color:#fff;border-radius:4px;font-size:13px;text-decoration:none;}
+.sv-dl:hover{background:#4a68cc;color:#fff;text-decoration:none;}
+.sv-imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:6px;margin:8px 0;}
+.sv-imgs img{width:100%;height:120px;object-fit:cover;border-radius:4px;cursor:pointer;background:#eceef2;}
+.sv-comments{margin-top:18px;border-top:1px solid #eef0f4;padding-top:12px;}
+.sv-comment{display:flex;gap:10px;padding:12px 0;border-bottom:1px solid #f0f2f6;}
+.sv-comment img{width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none;background:#eceef2;}
+.sv-comment .c-body{flex:1;min-width:0;}
+.sv-comment .c-name{font-size:13px;font-weight:600;color:#3b4252;}
+.sv-comment .c-text{font-size:13px;margin:5px 0;color:#4a5261;word-break:break-word;line-height:1.6;}
+.sv-comment .c-text .sv-emoji{width:20px;height:20px;vertical-align:middle;margin:0 1px;}
+.sv-comment .c-meta{font-size:11px;color:#9aa3b2;display:flex;gap:12px;flex-wrap:wrap;margin-top:5px;}
+.sv-comment .c-sticker{width:92px;height:92px;object-fit:contain;border-radius:6px;cursor:pointer;background:#eceef2;margin-top:8px;}
+.sv-comment .c-image-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:6px;max-width:300px;margin-top:8px;}
+.sv-comment .c-image-grid img{width:100%;height:80px;object-fit:cover;border-radius:4px;cursor:pointer;background:#eceef2;}
+.sv-author-tag{display:inline-block;font-size:10px;color:#fff;background:#e8534a;border-radius:3px;padding:1px 5px;margin-left:6px;vertical-align:middle;line-height:1.4;}
+.sv-reply{margin:10px 0 0 12px;padding:8px 0 0 12px;border-left:2px solid #e3e8f0;}
+.sv-reply .c-name{font-size:12px;}
+.sv-reply .c-text{font-size:12px;margin:3px 0;}
+.sv-more{display:block;text-align:center;margin:14px auto 0;padding:7px 20px;border-radius:16px;}
+.sv-cmt-link{color:#5b7de6;cursor:pointer;font-size:12px;}
+.sv-sec{font-size:13px;font-weight:600;margin:14px 0 6px;color:#3b4252;}
+.sv-example{color:#5b7de6;cursor:pointer;margin-left:8px;font-size:12px;}
+.sv-example:hover{text-decoration:underline;}
+.sv-card p,.sv-card td,.sv-hint,.sv-kv .v{overflow-wrap:anywhere;word-break:break-word;}
+.sv-card img{max-width:100%;}
+@media (max-width:576px){
+  .sv-head{position:static;top:auto;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;width:100%;margin:0 0 12px;padding:8px 10px;white-space:normal;box-sizing:border-box;}
+  .sv-head .nk-menu-text{flex:0 0 100%;font-size:15px;line-height:1.3;}
+  .sv-head .sv-tag{margin-left:0!important;white-space:normal;flex:none;}
+  .sv-tag,.sv-plat{min-width:0;flex:1 1 calc(33% - 6px);text-align:center;justify-content:center;}
+  .sv-row{display:block;}
+  .sv-row .lbl{width:auto;line-height:24px;display:block;}
+  .sv-row .ctl{width:100%;}
+  .sv-btn{width:100%;margin-top:8px;}
+  .sv-result-box{padding:2px 10px;}
+  .sv-kv{display:flex;gap:8px;align-items:flex-start;padding:8px 0;}
+  .sv-kv .k{width:52px;flex:none;text-align:left;line-height:1.6;}
+  .sv-kv .v{display:block;line-height:1.6;}
+  .sv-kv .v img.sv-cover{max-width:100%;}
+  .sv-api-btn{flex:1 1 calc(33% - 6px);text-align:center;}
+}
+.dark-mode .sv-hint,.dark-mode .sv-kv .k,.dark-mode .sv-row .lbl{color:#8094ae;}
+.dark-mode .sv-err{color:#e85347;}
+.dark-mode .sv-loading,.dark-mode .sv-example,.dark-mode .sv-kv .v a{color:#6576ff;}
+.dark-mode .sv-empty{color:#8094ae;}
+.dark-mode .sv-tag,.dark-mode .sv-plat{background:#141c26;color:#6576ff;border-color:#35407d;}
+.dark-mode .sv-tag:hover,.dark-mode .sv-plat:hover{border-color:#6576ff;}
+.dark-mode .sv-tag.on,.dark-mode .sv-plat.on{background:#6576ff;color:#fff;border-color:#6576ff;}
+.dark-mode .sv-legend{color:#8094ae;}
+.dark-mode .sv-api{border-color:#1d2d40;}
+.dark-mode .sv-api .sv-api-label,.dark-mode .sv-api-tip{color:#8094ae;}
+.dark-mode .sv-api-btn{background:#141c26;color:#6576ff;border-color:#35407d;}
+.dark-mode .sv-api-btn.on{background:#6576ff;color:#fff;border-color:#6576ff;}
+.dark-mode .sv-api-btn.disabled{color:#56627a;}
+.dark-mode .sv-input{background:#141c26;color:#b6c6e3;border-color:#1d2d40;}
+.dark-mode .sv-result,.dark-mode .sv-result-box,.dark-mode .sv-kv{border-color:#1d2d40;}
+.dark-mode .sv-result-box{background:#111a25;}
+.dark-mode .sv-kv .v{color:#b6c6e3;}
+.dark-mode .sv-sec{color:#ebeef2;}
+.dark-mode .sv-media,.dark-mode .sv-imgs img,.dark-mode .sv-kv .v img.sv-cover{background:#0d141d;}
+.dark-mode .sv-dl{background:#6576ff;color:#fff;}
+.dark-mode .sv-comments{border-top-color:#1d2d40;}
+.dark-mode .sv-comment{border-bottom-color:#1d2d40;}
+.dark-mode .sv-comment .c-name{color:#ebeef2;}
+.dark-mode .sv-comment .c-text{color:#b6c6e3;}
+.dark-mode .sv-comment .c-meta{color:#8094ae;}
+.dark-mode .sv-comment img,.dark-mode .sv-comment .c-sticker,.dark-mode .sv-comment .c-image-grid img{background:#0d141d;}
+.dark-mode .sv-reply{border-left-color:#26364a;}
+.dark-mode .sv-cmt-link{color:#6576ff;}
+</style>
+<div class="container-xl" id="app" v-cloak>
+<div class="col-sm-12 col-md-10 col-xl-8 center-block sv-wrap">
+    <div class="card card-preview sv-card">
+        <div class="card-inner mt-3">
+            <div class="nya-title sv-head nk-ibx-action-item progress-rating">
+                <span class="nk-menu-text font-weight-bold">短视频解析工具箱</span>
+            </div>
+
+            <div class="sv-api" v-if="apis.length">
+                <span class="sv-api-label">解析接口</span>
+                <span v-for="a in apis" :key="a.index" class="sv-api-btn" :class="{on:apiIndex===a.index,disabled:!a.configured}" :title="a.configured?'':'未配置，请在后台填该接口的 base'" @click="switchApi(a)">{{ a.name }}</span>
+                <span class="sv-api-tip" v-if="!currentConfigured">当前接口未配置，请在后台插件变量填 apis</span>
+            </div>
+            <div class="sv-api" v-else>
+                <span class="sv-api-tip">未配置任何解析接口：请在后台插件变量填 apis（或 api_base）后刷新页面</span>
+            </div>
+
+            <div class="sv-legend">
+                <span>接口状态</span>
+                <span><i style="background:#22c55e"></i>可用</span>
+                <span><i style="background:#f59e0b"></i>风控</span>
+                <span><i style="background:#e8534a"></i>不可用（点灯看原因）</span>
+                <span v-if="checking">检测中…</span>
+                <span class="sv-recheck" :class="{disabled:cooldown>0}" @click="recheck">{{ checking?'检测中…':(cooldown>0?('重新检测 '+cooldown+'s'):'重新检测') }}</span>
+                <span v-if="checkedAt" style="color:#aeb5c0">上次检测 {{ formatTime(checkedAt) }}</span>
+            </div>
+            <div class="sv-tags">
+                <span v-for="p in platforms" :key="p.key" class="sv-plat" :class="platform===p.key?'on':''" @click="selectPlatform(p.key)" :title="platTitle(p.key)">
+                    {{ p.label }}<i class="sv-dot" :class="dotClass(p.key)" @click.stop="showStatus(p.key)"></i>
+                </span>
+            </div>
+
+            <div class="sv-row">
+                <div class="lbl">链接</div>
+                <div class="ctl">
+                    <textarea class="sv-input" v-model="url" placeholder="粘贴分享链接或分享文本，例如抖音/小红书/B站等" rows="2"></textarea>
+                    <div class="sv-hint" v-if="currentExample">
+                        示例：<span class="sv-example" @click="url=currentExample">{{ currentPlatformLabel }}链接</span>
+                    </div>
+                </div>
+            </div>
+            <div class="sv-row">
+                <div class="ctl"><button class="btn btn-primary sv-btn" @click="doParse" :disabled="loading || !currentConfigured">{{ loading?'解析中…':'解析' }}</button></div>
+            </div>
+
+            <div class="sv-err" v-if="error">{{ error }}</div>
+            <div class="sv-loading" v-if="loading">正在解析，请稍候…</div>
+
+            <div class="sv-result" v-if="result && !loading">
+                <div class="sv-sec">{{ currentPlatformLabel }}解析结果</div>
+                <div class="sv-result-box">
+                    <div class="sv-kv" v-for="row in rows" :key="row.k">
+                        <div class="k">{{ row.k }}</div>
+                        <div class="v">
+                            <img v-if="row.kind==='image'" class="sv-cover" :src="row.v" @click="preview=row.v" />
+                            <a v-else-if="row.kind==='link'" :href="row.v" target="_blank" rel="noopener">在新窗口打开</a>
+                            <template v-else>{{ row.v }}</template>
+                        </div>
+                    </div>
+                </div>
+                <div v-if="result.url && isVideo">
+                    <video class="sv-media" :src="result.url" controls playsinline preload="metadata"></video>
+                    <div v-if="downloadUrl"><a class="sv-dl" :href="downloadUrl" download>下载视频</a></div>
+                </div>
+                <div v-if="images.length">
+                    <div class="sv-sec">图片（{{ images.length }}）</div>
+                    <div class="sv-imgs"><img v-for="(im,i) in images" :key="i" :src="im" @click="preview=im" /></div>
+                </div>
+
+                <div v-if="platform==='sv' || platform==='douyin'" class="sv-comments">
+                    <div class="sv-sec" style="display:flex;align-items:center;gap:8px;">
+                        <span>评论<span v-if="comments.total"> ({{ comments.total }})</span></span>
+                        <button class="btn btn-sm btn-outline-secondary" style="margin-left:auto;" @click="loadComments(true)" :disabled="comments.loading">刷新</button>
+                    </div>
+                    <div v-if="comments.loading && !comments.items.length" class="sv-loading">评论加载中…</div>
+                    <div v-if="comments.error && !comments.items.length" class="sv-err">{{ comments.error }}</div>
+                    <div v-if="!comments.loading && !comments.items.length && !comments.error" class="sv-empty">点「刷新」加载评论，或暂无评论</div>
+                    <div v-for="c in comments.items" :key="c.id" class="sv-comment">
+                        <img v-if="cmtAvatar(c)" :src="cmtAvatar(c)" referrerpolicy="no-referrer" alt="">
+                        <div class="c-body">
+                            <div class="c-name">{{ cmtName(c) }}<span v-if="c.is_author" class="sv-author-tag">作者</span></div>
+                            <div class="c-text" v-html="cmtText(c)"></div>
+                            <div v-if="cmtSticker(c) || cmtImages(c).length">
+                                <img v-if="cmtSticker(c)" class="c-sticker" :src="cmtSticker(c)" @click="preview=cmtSticker(c)" referrerpolicy="no-referrer" alt="表情包">
+                                <div class="c-image-grid" v-if="cmtImages(c).length">
+                                    <img v-for="(im,ii) in cmtImages(c)" :key="ii" :src="im.thumb||im.url" @click="preview=im.url" referrerpolicy="no-referrer" alt="评论图片">
+                                </div>
+                            </div>
+                            <div class="c-meta">
+                                <span v-if="fmtTime(c.create_time)">{{ fmtTime(c.create_time) }}</span>
+                                <span v-if="c.ip_label">{{ c.ip_label }}</span>
+                                <span v-if="c.likes">赞 {{ fmt(c.likes) }}</span>
+                            </div>
+                            <div v-if="cmtReplies(c)>0" style="margin-top:6px;">
+                                <a href="JavaScript:;" class="sv-cmt-link" @click="toggleReplies(c)">{{ repliesMap[c.id] ? '收起回复' : '展开 '+cmtReplies(c)+' 条回复' }}</a>
+                                <div v-if="repliesMap[c.id]">
+                                    <div v-if="repliesMap[c.id].loading" class="sv-loading">回复加载中…</div>
+                                    <div v-for="r in repliesMap[c.id].items" :key="r.id" class="sv-reply">
+                                        <span class="c-name">{{ cmtName(r) }}<span v-if="r.is_author" class="sv-author-tag">作者</span></span>
+                                        <div class="c-text" v-html="cmtText(r)"></div>
+                                        <div class="c-meta"><span v-if="fmtTime(r.create_time)">{{ fmtTime(r.create_time) }}</span></div>
+                                    </div>
+                                    <div v-if="!repliesMap[c.id].loading && !repliesMap[c.id].items.length" class="sv-empty" style="padding:8px;">暂无回复</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <button v-if="comments.hasMore" class="btn btn-sm btn-outline-primary sv-more" @click="loadComments(false)" :disabled="comments.loading">加载更多评论</button>
+                    <div v-else-if="comments.items.length" class="sv-hint" style="text-align:center;margin-top:12px;">已加载全部评论</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div v-if="preview" class="sv-card" style="position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9999;display:flex;align-items:center;justify-content:center;" @click="preview=''">
+        <img :src="preview" style="max-width:95%;max-height:95%;object-fit:contain;" />
+    </div>
+</div>
+</div>
+<script src="{$cdn_cdnjs}vue/2.6.14/vue.min.js"></script>
+<script>
+(function () {
+    function boot() {
+    var API = '{:url("/api/svtool/")}';
+    var PLATFORMS = [
+        { key:'sv',       label:'自动识别',   example:'https://v.douyin.com/xxxxx/' },
+        { key:'douyin',   label:'抖音',       example:'https://v.douyin.com/xxxxx/' },
+        { key:'kuaishou', label:'快手',       example:'https://v.kuaishou.com/xxxxx' },
+        { key:'xhs',      label:'小红书',     example:'https://www.xiaohongshu.com/explore/xxxxx' },
+        { key:'bili',     label:'哔哩哔哩',   example:'https://www.bilibili.com/video/BV1xx411c7mD' },
+        { key:'weibo',    label:'微博',       example:'https://weibo.com/tv/show/xxxxx' },
+        { key:'toutiao',  label:'今日头条',   example:'https://www.toutiao.com/video/xxxxx/' },
+        { key:'pipigx',   label:'皮皮搞笑',   example:'https://h5.pipigx.com/xxxxx' },
+        { key:'ppxia',    label:'皮皮虾',     example:'https://www.pipixia.com/xxxxx' },
+        { key:'zuiyou',   label:'最右',       example:'https://share.xiaochuankeji.cn/xxxxx' },
+        { key:'doubao',   label:'豆包AI',     example:'https://www.doubao.com/xxxxx' },
+        { key:'jimeng',   label:'即梦AI',     example:'https://jimeng.jianying.com/xxxxx' }
+    ];
+    new Vue({
+        el: '#app',
+        data: function () {
+            return {
+                platforms: PLATFORMS,
+                platform: 'sv',
+                url: '',
+                loading: false,
+                error: '',
+                result: null,
+                preview: '',
+                statusMap: {},
+                checking: true,
+                checkedAt: 0,
+                cooldown: 0,
+                statusRestored: false,
+                apis: [],
+                apiIndex: 0,
+                currentUrl: '',
+                comments: {items: [], cursor: 0, hasMore: false, total: 0, loading: false, error: ''},
+                repliesMap: {}
+            };
+        },
+        computed: {
+            currentPlatform: function () {
+                var p = this.platform;
+                for (var i=0;i<PLATFORMS.length;i++) if (PLATFORMS[i].key===p) return PLATFORMS[i];
+                return PLATFORMS[0];
+            },
+            currentPlatformLabel: function () { return this.currentPlatform.label; },
+            currentExample: function () { return this.currentPlatform.example; },
+            currentConfigured: function () {
+                for (var i=0;i<this.apis.length;i++) if (this.apis[i].index===this.apiIndex) return !!this.apis[i].configured;
+                return false;
+            },
+            isVideo: function () { return !!(this.result && (this.result.type==='video' || this.result.url)); },
+            downloadUrl: function () {
+                var r = this.result || {};
+                return r.url_download || '';
+            },
+            images: function () {
+                var r = this.result || {};
+                if (Array.isArray(r.images)) return r.images;
+                if (Array.isArray(r.image_list)) return r.image_list;
+                if (Array.isArray(r.images_proxy)) return r.images_proxy;
+                return [];
+            },
+            rows: function () {
+                var r = this.result;
+                if (!r) return [];
+                var map = [
+                    ['type','类型'],['title','标题'],['desc','描述'],['author','作者'],
+                    ['cover','封面'],['quality','画质'],['duration','时长'],
+                    ['publish_time','发布时间'],['video_id','视频ID']
+                ];
+                var out = [];
+                for (var i=0;i<map.length;i++) {
+                    var k = map[i][0], label = map[i][1];
+                    var v = r[k];
+                    if (v===null || v===undefined || v==='') continue;
+                    if (typeof v==='object') { v = this.objText(v); }
+                    var kind = (k==='cover' && /^https?:/.test(String(v))) ? 'image' : 'text';
+                    out.push({ k:label, v:String(v), kind:kind });
+                }
+                return out;
+            }
+        },
+        mounted: function () {
+            this.loadApis();
+        },
+        beforeDestroy: function () { if (this._cdTimer) clearInterval(this._cdTimer); },
+        methods: {
+            loadApis: function () {
+                var self = this;
+                var proceed = function () {
+                    self.restoreStatus();
+                    if (!self.statusRestored) self.checkAllPlatforms(false);
+                };
+                fetch(API + 'health').then(function (r) { return r.json(); }).then(function (j) {
+                    if (j.status === 'ok' && j.data && Array.isArray(j.data.apis)) {
+                        self.apis = j.data.apis;
+                        var saved = null;
+                        try { saved = localStorage.getItem('svtool_api'); } catch (e) {}
+                        var chosen = j.data.current || 0;
+                        if (saved !== null && self.findApi(saved) >= 0) chosen = Number(saved);
+                        self.apiIndex = chosen;
+                    }
+                    proceed();
+                }).catch(function () { proceed(); });
+            },
+            findApi: function (v) {
+                for (var i=0;i<this.apis.length;i++) if (String(this.apis[i].index)===String(v)) return this.apis[i].index;
+                return -1;
+            },
+            switchApi: function (a) {
+                if (!a.configured || a.index===this.apiIndex) return;
+                this.apiIndex = a.index;
+                try { localStorage.setItem('svtool_api', a.index); } catch (e) {}
+                this.resetResult();
+                this.statusMap = {};
+                this.checkedAt = 0;
+                this.statusRestored = false;
+                this.cooldown = 0;
+                if (this._cdTimer) { clearInterval(this._cdTimer); this._cdTimer = null; }
+                this.checkAllPlatforms(true);
+            },
+            formatTime: function (ts) {
+                if (!ts) return '';
+                var d = new Date(ts * 1000), p = function (n) { return n < 10 ? '0' + n : '' + n; };
+                return p(d.getMonth()+1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+            },
+            statusCacheKey: function () { return 'svtool_status_' + this.apiIndex; },
+            restoreStatus: function () {
+                try {
+                    var raw = localStorage.getItem(this.statusCacheKey());
+                    if (!raw) return;
+                    var c = JSON.parse(raw);
+                    var ttl = 10 * 60 * 1000;
+                    if (c && c.checked_at && (Date.now() - c.checked_at * 1000 < ttl) && c.results) {
+                        this.statusMap = c.results;
+                        this.checkedAt = c.checked_at;
+                        this.statusRestored = true;
+                        // 命中缓存时不会走 checkAllPlatforms，须在这里结束「检测中」，否则一直转
+                        this.checking = false;
+                    }
+                } catch (e) {}
+            },
+            saveStatus: function (results, checkedAt) {
+                try { localStorage.setItem(this.statusCacheKey(), JSON.stringify({ results: results, checked_at: checkedAt })); } catch (e) {}
+            },
+            startCooldown: function () {
+                var self = this;
+                this.cooldown = 60;
+                if (this._cdTimer) clearInterval(this._cdTimer);
+                this._cdTimer = setInterval(function () {
+                    self.cooldown--;
+                    if (self.cooldown <= 0) { self.cooldown = 0; clearInterval(self._cdTimer); }
+                }, 1000);
+            },
+            recheck: function () {
+                if (this.checking || this.cooldown > 0) return;
+                this.checkAllPlatforms(true);
+            },
+            resetResult: function () { this.result=null; this.error=''; },
+            objText: function (o) {
+                if (o.name) return o.name + (o.id ? (' (id:'+o.id+')') : '');
+                if (o.title) return o.title;
+                var parts = [];
+                for (var k in o) if (o.hasOwnProperty(k)) parts.push(k+'='+o[k]);
+                return parts.join(', ');
+            },
+            selectPlatform: function (key) { this.platform=key; this.resetResult(); },
+            dotClass: function (key) {
+                var s = this.statusMap[key];
+                if (!s) return 'checking';
+                if (s.status==='ok') return 'ok';
+                if (s.status==='risk') return 'risk bad';
+                return 'down bad';
+            },
+            platTitle: function (key) {
+                var s = this.statusMap[key];
+                if (!s) return '检测中…';
+                return (s.status==='ok'?'可用':(s.status==='risk'?'风控':'不可用')) + (s.ms?(' · '+s.ms+'ms'):'');
+            },
+            showStatus: function (key) {
+                var s = this.statusMap[key];
+                if (!s || s.status==='ok') return;
+                var label = this.currentPlatformLabel;
+                for (var i=0;i<PLATFORMS.length;i++) if (PLATFORMS[i].key===key) label=PLATFORMS[i].label;
+                var tag = s.status==='risk' ? '风控' : '不可用';
+                var html = '<div style="line-height:1.8;font-size:13px">'
+                    + '<p style="margin:0 0 8px"><b>'+label+'</b> 检测状态：<span style="color:'+(s.status==='risk'?'#e58e00':'#e8534a')+'">'+tag+'</span></p>'
+                    + '<p style="margin:0 0 8px">'+ (s.detail||'无详情') +'</p>'
+                    + (s.risk?('<p style="margin:0;color:#9aa3b2;font-size:12px">风控标识：'+s.risk+'</p>'):'')
+                    + '</div>';
+                if (window.layer && layer.open) {
+                    layer.open({type:1,title:label+' 状态详情',area:'360px',content:html,shadeClose:true,btn:'知道了'});
+                } else { window.alert(label+' '+tag+'\n'+(s.detail||'')); }
+            },
+            checkAllPlatforms: function (force) {
+                var self = this;
+                this.checking = true;
+                var q = '?api=' + encodeURIComponent(this.apiIndex) + (force ? '&force=1' : '');
+                var url = API + 'checkAll' + q;
+                fetch(url).then(function (r) { return r.json(); }).then(function (j) {
+                    self.checking = false;
+                    if (j.status==='ok' && j.data && j.data.results) {
+                        self.statusMap = j.data.results;
+                        self.checkedAt = j.data.checked_at || Math.floor(Date.now()/1000);
+                        self.saveStatus(self.statusMap, self.checkedAt);
+                        if (force) self.startCooldown();
+                    }
+                }).catch(function () { self.checking = false; });
+            },
+            doParse: function () {
+                var self = this;
+                var text = (this.url||'').trim();
+                if (!text) { this.error='请先粘贴链接'; return; }
+                if (!this.currentConfigured) { this.error='当前解析接口未配置，请在后台填写'; return; }
+                this.loading = true; this.error=''; this.result=null; this.preview='';
+                this.currentUrl = text;
+                this.comments = {items: [], cursor: 0, hasMore: false, total: 0, loading: false, error: ''};
+                this.repliesMap = {};
+                var body = { url: text, api: this.apiIndex };
+                // 统一走聚合解析：EO 的 /api/parse 按域名自动分派全部平台
+                fetch(API+'sv', {
+                    method:'POST',
+                    headers:{'Content-Type':'application/json'},
+                    body: JSON.stringify(body)
+                }).then(function (r) { return r.json(); }).then(function (j) {
+                    self.loading = false;
+                    if (j.status==='ok') { self.result = j.data || {}; }
+                    else { self.error = j.message || '解析失败'; }
+                }).catch(function (e) {
+                    self.loading = false;
+                    self.error = '请求失败：'+(e && e.message ? e.message : String(e));
+                });
+            },
+            /* ---------- 评论 / 回复 ---------- */
+            pick: function (o) {
+                o = o || {};
+                for (var i = 1; i < arguments.length; i++) {
+                    var v = o[arguments[i]];
+                    if (v !== undefined && v !== null && v !== '') return v;
+                }
+                return '';
+            },
+            fmt: function (n) {
+                n = Number(n) || 0;
+                return n >= 10000 ? (n / 10000).toFixed(1).replace(/\.0$/, '') + 'w' : String(n);
+            },
+            fmtTime: function (ts) {
+                ts = Number(ts) || 0;
+                if (!ts) return '';
+                if (ts < 1e12) ts *= 1000;
+                var d = new Date(ts), p = function (n) { return n < 10 ? '0' + n : '' + n; };
+                return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+            },
+            esc: function (s) {
+                return String(s === undefined || s === null ? '' : s)
+                    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+            },
+            cmtAvatar: function (c) { return this.pick((c && c.user) || {}, 'avatar', 'avatar_url', 'head'); },
+            cmtName: function (c) { return this.pick((c && c.user) || {}, 'nickname', 'name') || '用户'; },
+            cmtReplies: function (c) { return Number(this.pick(c || {}, 'reply_total', 'reply_count', 'replies')) || 0; },
+            cmtSticker: function (c) {
+                c = c || {};
+                var st = c.sticker;
+                if (typeof st === 'string') return st;
+                if (st) return this.pick(st, 'url', 'static_url', 'animate_url');
+                return '';
+            },
+            cmtImages: function (c) {
+                var raw = ((c && (c.images || c.image_list)) || []);
+                var out = [];
+                for (var i = 0; i < raw.length; i++) {
+                    var im = raw[i];
+                    var url = typeof im === 'string' ? im : this.pick(im, 'url', 'origin_url');
+                    if (!url) continue;
+                    out.push({'url': url, thumb: (typeof im === 'object' && this.pick(im, 'thumb', 'thumbnail')) || url});
+                }
+                return out;
+            },
+            // 先转义正文，再把 [微笑] 等占位符替换成表情图；图片 URL 由 API 提供，仅转义引号防属性注入。
+            cmtText: function (c) {
+                c = c || {};
+                var html = this.esc(c.text || '');
+                var emojis = c.emojis || {};
+                for (var k in emojis) {
+                    if (!Object.prototype.hasOwnProperty.call(emojis, k)) continue;
+                    var url = String(emojis[k] || '');
+                    if (!/^https?:\/\//i.test(url)) continue;
+                    var token = this.esc(k);
+                    html = html.split(token).join('<img class="sv-emoji" src="' + this.esc(url) + '" alt="' + token + '">');
+                }
+                return html;
+            },
+            loadComments: function (reset) {
+                var self = this;
+                if (this.comments.loading) return;
+                if (!reset && !this.comments.hasMore) return;
+                if (!this.currentUrl) return;
+                var cursor = reset ? 0 : this.comments.cursor;
+                if (reset) { this.comments.items = []; this.comments.error = ''; }
+                this.comments.loading = true;
+                fetch(API + 'comments', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({'url': this.currentUrl, cursor: cursor, count: 20, api: this.apiIndex})
+                }).then(function (r) { return r.json(); }).then(function (j) {
+                    self.comments.loading = false;
+                    if (j.status === 'ok' && j.data) {
+                        var d = j.data;
+                        var list = Array.isArray(d.comments) ? d.comments : [];
+                        self.comments.items = reset ? list : self.comments.items.concat(list);
+                        self.comments.cursor = Number(d.cursor) || 0;
+                        self.comments.hasMore = !!d.has_more;
+                        self.comments.total = Number(d.total) || self.comments.total;
+                    } else {
+                        self.comments.error = j.message || '评论加载失败';
+                    }
+                }).catch(function (e) {
+                    self.comments.loading = false;
+                    self.comments.error = '请求失败：' + (e && e.message ? e.message : String(e));
+                });
+            },
+            toggleReplies: function (c) {
+                if (this.repliesMap[c.id]) { this.$delete(this.repliesMap, c.id); return; }
+                this.$set(this.repliesMap, c.id, {items: [], loading: false});
+                this.loadReplies(c);
+            },
+            loadReplies: function (c) {
+                var self = this;
+                var slot = this.repliesMap[c.id];
+                if (!slot || slot.loading) return;
+                slot.loading = true;
+                fetch(API + 'replies', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({'url': this.currentUrl, comment_id: c.id, cursor: 0, count: 10, api: this.apiIndex})
+                }).then(function (r) { return r.json(); }).then(function (j) {
+                    slot.loading = false;
+                    if (j.status === 'ok' && j.data && Array.isArray(j.data.comments)) {
+                        self.$set(slot, 'items', j.data.comments);
+                    }
+                }).catch(function () { slot.loading = false; });
+            }
+        }
+    });
+    }
+
+    if (typeof Vue !== 'undefined') {
+        boot();
+    } else {
+        var srcs = [
+            'https://cdn.bootcdn.net/ajax/libs/vue/2.6.14/vue.min.js',
+            'https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.min.js',
+            'https://unpkg.com/vue@2.6.14/dist/vue.min.js'
+        ];
+        var i = 0;
+        function loadNext() {
+            if (i >= srcs.length) {
+                var app = document.getElementById('app');
+                if (app) {
+                    app.removeAttribute('v-cloak');
+                    app.innerHTML = '<div style="padding:30px;color:#e8534a;font-size:14px;line-height:1.7;">页面脚本（Vue）加载失败，页面暂时无法显示。<br>请检查网络后刷新重试；若长期如此，请在后台「系统设置 → CDNJS 源」换成可访问的镜像地址。</div>';
+                }
+                return;
+            }
+            var s = document.createElement('script');
+            s.src = srcs[i++];
+            s.onload = function () { if (typeof Vue !== 'undefined') boot(); else loadNext(); };
+            s.onerror = loadNext;
+            document.head.appendChild(s);
+        }
+        loadNext();
+    }
+})();
+</script>
+{/block}
