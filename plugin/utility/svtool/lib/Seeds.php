@@ -5,8 +5,8 @@ namespace plugin\utility\svtool\lib;
 /**
  * 游客凭证仓库。
  *
- * 运行时凭证直接复用 douyintool 的 runtime/douyintool_seeds.json（同一套游客 ck），
- * 本插件不再单独铸 ck、不再读 svtool_seeds.json。内置 SEEDS 仅作文件缺失时的兜底。
+ * 解析已统一走国内 EO 聚合 API，由 API 侧自带游客 ck 刷新，
+ * 本插件不再铸 ck、不再读任何运行时 ck 文件。此处仅保留内置凭证供本地解析器源码兜底。
  */
 class Seeds
 {
@@ -57,39 +57,12 @@ class Seeds
         'created' => 1797293372,
     ];
 
-    /** runtime 覆盖文件：原版 CI 铸好 ck 后 POST 给 seedRefresh 写入这里 */
-    private static $RUNTIME_FILE = null;
-    /** null=尚未探测；数组=已加载（可能为空表示用内置） */
-    private static $runtime = null;
-
     /**
-     * 取运行时凭证：优先 douyintool 的 runtime/douyintool_seeds.json，缺失或损坏则回退内置 SEEDS。
-     * 一次请求内只读一次文件。
+     * 返回内置游客凭证（ck 刷新由 EO API 侧负责，此处不再读运行时文件）。
      */
     private static function load(): array
     {
-        if (self::$runtime !== null) return self::$runtime;
-        $seeds = self::$SEEDS;
-        try {
-            if (self::$RUNTIME_FILE === null) {
-                self::$RUNTIME_FILE = app()->getRootPath() . 'runtime/douyintool_seeds.json';
-            }
-            $file = self::$RUNTIME_FILE;
-            if (is_file($file)) {
-                $data = json_decode((string)file_get_contents($file), true);
-                if (!empty($data['seeds']) && is_array($data['seeds'])) {
-                    $valid = [];
-                    foreach ($data['seeds'] as $s) {
-                        if (!empty($s['ttwid']) && !empty($s['uifid'])) $valid[] = $s;
-                    }
-                    if ($valid) $seeds = $valid;
-                }
-            }
-        } catch (\Throwable $e) {
-            // runtime 不可读时静默回退内置凭证
-        }
-        self::$runtime = $seeds;
-        return $seeds;
+        return self::$SEEDS;
     }
 
     /**
@@ -117,39 +90,14 @@ class Seeds
      */
     public static function hotAc(): array
     {
-        try {
-            if (self::$RUNTIME_FILE === null) {
-                self::$RUNTIME_FILE = app()->getRootPath() . 'runtime/douyintool_seeds.json';
-            }
-            if (is_file(self::$RUNTIME_FILE)) {
-                $data = json_decode((string)file_get_contents(self::$RUNTIME_FILE), true);
-                if (!empty($data['hot_ac']['nonce']) && !empty($data['hot_ac']['signature'])) {
-                    return $data['hot_ac'];
-                }
-            }
-        } catch (\Throwable $e) {
-            // 回退内置
-        }
         return self::$HOT_AC;
     }
 
     /**
-     * ck 最后更新时间（Unix 秒）。
-     * 取 douyintool runtime 文件里的 updated；没推送过时回退到内置凭证最晚的 created。
+     * 内置凭证最晚创建时间（Unix 秒）。
      */
     public static function updatedAt(): int
     {
-        try {
-            if (self::$RUNTIME_FILE === null) {
-                self::$RUNTIME_FILE = app()->getRootPath() . 'runtime/douyintool_seeds.json';
-            }
-            if (is_file(self::$RUNTIME_FILE)) {
-                $data = json_decode((string)file_get_contents(self::$RUNTIME_FILE), true);
-                if (!empty($data['updated'])) return (int)$data['updated'];
-            }
-        } catch (\Throwable $e) {
-            // 回退到内置凭证时间
-        }
         $latest = 0;
         foreach (self::$SEEDS as $s) {
             if (!empty($s['created']) && (int)$s['created'] > $latest) $latest = (int)$s['created'];

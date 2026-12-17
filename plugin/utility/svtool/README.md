@@ -49,7 +49,6 @@ localStorage（`svtool_api`），下次进入自动恢复；未配置的接口�
 | `user` | POST `{q\|url\|id, count, api}` → 用户主页资料 + 作品 |
 | `comments` | POST `{url\|id, cursor, count, api}` → 抖音作品评论列表（走 EO `/api/comment`，游客态无需 key，count 1–50） |
 | `replies` | POST `{url\|id, comment_id, cursor, count, api}` → 某条评论的回复（count 1–30） |
-| `seedRefresh` | 游客 CK 推送落盘（兼容保留，解析本身已不走本地 CK，写 douyintool 共用文件） |
 
 ## 返回协议
 

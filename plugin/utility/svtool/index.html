@@ -53,6 +53,12 @@
 .sv-media{max-width:360px;width:100%;display:block;border-radius:4px;background:#0d1117;margin:8px 0;}
 .sv-dl{display:inline-block;margin:4px 0 8px;padding:6px 16px;background:#5b7de6;color:#fff;border-radius:4px;font-size:13px;text-decoration:none;}
 .sv-dl:hover{background:#4a68cc;color:#fff;text-decoration:none;}
+.sv-video-ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0;}
+.sv-video-ctl .sv-dl{margin:0;}
+.sv-proxy-btn{display:inline-block;padding:6px 14px;background:transparent;color:#5b7de6;border:1px solid #5b7de6;border-radius:4px;font-size:13px;cursor:pointer;}
+.sv-proxy-btn:hover{background:#5b7de6;color:#fff;}
+.sv-proxy-btn.on{background:#5b7de6;color:#fff;}
+.sv-video-tip{color:#8b94a3;font-size:12px;}
 .sv-imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:6px;margin:8px 0;}
 .sv-imgs img{width:100%;height:120px;object-fit:cover;border-radius:4px;cursor:pointer;background:#eceef2;}
 .sv-comments{margin-top:18px;border-top:1px solid #eef0f4;padding-top:12px;}
@@ -113,6 +119,9 @@
 .dark-mode .sv-sec{color:#ebeef2;}
 .dark-mode .sv-media,.dark-mode .sv-imgs img,.dark-mode .sv-kv .v img.sv-cover{background:#0d141d;}
 .dark-mode .sv-dl{background:#6576ff;color:#fff;}
+.dark-mode .sv-proxy-btn{color:#6576ff;border-color:#6576ff;}
+.dark-mode .sv-proxy-btn:hover,.dark-mode .sv-proxy-btn.on{background:#6576ff;color:#fff;}
+.dark-mode .sv-video-tip{color:#8094ae;}
 .dark-mode .sv-comments{border-top-color:#1d2d40;}
 .dark-mode .sv-comment{border-bottom-color:#1d2d40;}
 .dark-mode .sv-comment .c-name{color:#ebeef2;}
@@ -176,19 +185,23 @@
                     <div class="sv-kv" v-for="row in rows" :key="row.k">
                         <div class="k">{{ row.k }}</div>
                         <div class="v">
-                            <img v-if="row.kind==='image'" class="sv-cover" :src="row.v" @click="preview=row.v" />
+                            <img v-if="row.kind==='image'" class="sv-cover" :src="row.v" :referrerpolicy="refPolicy(row.v)" @error="onImgError($event, row)" @click="preview=row.v" />
                             <a v-else-if="row.kind==='link'" :href="row.v" target="_blank" rel="noopener">在新窗口打开</a>
                             <template v-else>{{ row.v }}</template>
                         </div>
                     </div>
                 </div>
                 <div v-if="result.url && isVideo">
-                    <video class="sv-media" :src="result.url" controls playsinline preload="metadata"></video>
-                    <div v-if="downloadUrl"><a class="sv-dl" :href="downloadUrl" download>下载视频</a></div>
+                    <video class="sv-media" :key="videoUrl" :src="videoUrl" controls playsinline preload="metadata" :referrerpolicy="refPolicy(videoUrl)" @loadstart="onVideoLoadStart" @loadedmetadata="onVideoLoaded" @error="onVideoError"></video>
+                    <div class="sv-video-ctl">
+                        <button v-if="hasProxy" type="button" class="sv-proxy-btn" :class="videoUseProxy?'on':''" @click="toggleProxy">{{ videoUseProxy?'使用直链':'使用代理' }}</button>
+                        <a v-if="downloadUrl" class="sv-dl" :href="downloadUrl" download>下载视频</a>
+                        <span v-if="videoTip" class="sv-video-tip">{{ videoTip }}</span>
+                    </div>
                 </div>
                 <div v-if="images.length">
                     <div class="sv-sec">图片（{{ images.length }}）</div>
-                    <div class="sv-imgs"><img v-for="(im,i) in images" :key="i" :src="im" @click="preview=im" /></div>
+                    <div class="sv-imgs"><img v-for="(im,i) in images" :key="i" :src="im" :referrerpolicy="refPolicy(im)" @click="preview=im" /></div>
                 </div>
 
                 <div v-if="platform==='sv' || platform==='douyin'" class="sv-comments">
@@ -237,7 +250,7 @@
     </div>
 
     <div v-if="preview" class="sv-card" style="position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9999;display:flex;align-items:center;justify-content:center;" @click="preview=''">
-        <img :src="preview" style="max-width:95%;max-height:95%;object-fit:contain;" />
+        <img :src="preview" :referrerpolicy="refPolicy(preview)" style="max-width:95%;max-height:95%;object-fit:contain;" />
     </div>
 </div>
 </div>
@@ -271,6 +284,9 @@
                 error: '',
                 result: null,
                 preview: '',
+                videoUseProxy: true,
+                videoTip: '',
+                videoFallbackTried: false,
                 statusMap: {},
                 checking: true,
                 checkedAt: 0,
@@ -296,6 +312,15 @@
                 return false;
             },
             isVideo: function () { return !!(this.result && (this.result.type==='video' || this.result.url)); },
+            videoUrl: function () {
+                var r = this.result || {};
+                if (this.videoUseProxy && r.url) return r.url;
+                return r.url_origin || r.url || '';
+            },
+            hasProxy: function () {
+                var r = this.result || {};
+                return !!(r.url_origin && r.url && r.url_origin !== r.url);
+            },
             downloadUrl: function () {
                 var r = this.result || {};
                 return r.url_download || '';
@@ -322,7 +347,7 @@
                     if (v===null || v===undefined || v==='') continue;
                     if (typeof v==='object') { v = this.objText(v); }
                     var kind = (k==='cover' && /^https?:/.test(String(v))) ? 'image' : 'text';
-                    out.push({ k:label, v:String(v), kind:kind });
+                    out.push({ k:label, key:k, v:String(v), kind:kind });
                 }
                 return out;
             }
@@ -403,7 +428,64 @@
                 if (this.checking || this.cooldown > 0) return;
                 this.checkAllPlatforms(true);
             },
-            resetResult: function () { this.result=null; this.error=''; },
+            toggleProxy: function () {
+                this.videoUseProxy = !this.videoUseProxy;
+                this.videoTip = '';
+                this.videoFallbackTried = false;
+            },
+            refPolicy: function (src) {
+                // 本站/API 的 /api/proxy 代理地址要带 Referer 才能过 API 侧 ALLOWED_ORIGINS 白名单
+                // （媒体元素请求不发 Origin，来源只靠 Referer 判断）；第三方直链保持 no-referrer 规避防盗链。
+                return String(src || '').indexOf('/api/proxy?') >= 0
+                    ? 'no-referrer-when-downgrade' : 'no-referrer';
+            },
+            onImgError: function (e, row) {
+                // 封面/图片代理地址失败时回退到原始直链，避免整块图片显示破图
+                var img = e.target;
+                if (!img || img.dataset.retried === '1') return;
+                var origin = row && row.key === 'cover' ? (this.result && this.result.cover_origin) : '';
+                if (origin && img.getAttribute('src') !== origin) {
+                    img.dataset.retried = '1';
+                    img.setAttribute('referrerpolicy', 'no-referrer');
+                    img.setAttribute('src', origin);
+                }
+            },
+            clearVideoTimer: function () {
+                if (this._videoTimer) { clearTimeout(this._videoTimer); this._videoTimer = null; }
+            },
+            onVideoLoadStart: function () {
+                // 大视频首缓冲慢，8s 还没元数据只提示「缓冲中」，绝不切源——
+                // 切源会让 :key=videoUrl 的 <video> 重建，反复重建反而把能播的视频卡死。
+                var self = this;
+                this._videoLoaded = false;
+                this.clearVideoTimer();
+                this._videoTimer = setTimeout(function () {
+                    if (!self._videoLoaded && !self.videoTip) self.videoTip = '视频较大，正在缓冲，请稍候…';
+                }, 8000);
+            },
+            onVideoLoaded: function () {
+                // 拿到元数据说明在播，撤销计时并清掉缓冲提示
+                this._videoLoaded = true;
+                this.clearVideoTimer();
+                if (this.videoTip === '视频较大，正在缓冲，请稍候…') this.videoTip = '';
+            },
+            onVideoError: function () {
+                // 只在真实 error 时双向回退一次；不靠定时切源，避免重建循环。
+                this.clearVideoTimer();
+                if (!this.videoFallbackTried && this.hasProxy) {
+                    // 首次失败：当前源切到另一路再试一次
+                    this.videoUseProxy = !this.videoUseProxy;
+                    this.videoFallbackTried = true;
+                    this.videoTip = this.videoUseProxy
+                        ? '直链受防盗链限制，已自动切换代理播放'
+                        : '代理不可用，已自动切换直链播放';
+                } else {
+                    // 两路都试过仍失败：回到代理并给诊断提示，不再切源
+                    this.videoUseProxy = true;
+                    this.videoTip = '代理与直链均无法播放：请确认 API 白名单含本站域名，或点按钮手动切换';
+                }
+            },
+            resetResult: function () { this.result=null; this.error=''; this.videoUseProxy=true; this.videoTip=''; this.videoFallbackTried=false; },
             objText: function (o) {
                 if (o.name) return o.name + (o.id ? (' (id:'+o.id+')') : '');
                 if (o.title) return o.title;
@@ -459,7 +541,7 @@
                 var text = (this.url||'').trim();
                 if (!text) { this.error='请先粘贴链接'; return; }
                 if (!this.currentConfigured) { this.error='当前解析接口未配置，请在后台填写'; return; }
-                this.loading = true; this.error=''; this.result=null; this.preview='';
+                this.loading = true; this.error=''; this.result=null; this.preview=''; this.videoUseProxy=true; this.videoTip=''; this.videoFallbackTried=false;
                 this.currentUrl = text;
                 this.comments = {items: [], cursor: 0, hasMore: false, total: 0, loading: false, error: ''};
                 this.repliesMap = {};

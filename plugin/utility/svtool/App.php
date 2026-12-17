@@ -97,8 +97,10 @@ class App extends Plugin
         if (!empty($data['url'])) {
             $origin = (string)$data['url'];
             $data['url_origin'] = $origin;
-            $data['url_download'] = EoClient::proxyUrl($origin, $type, true);
-            $data['url'] = EoClient::proxyUrl($origin, $type, false);
+            // 视频显式指定 mediatype=video：跳过代理侧每次分段请求的 HEAD 探测
+            // （探测会误判类型或因超时拖慢 Range 分段），与封面 image 保持对称。
+            $data['url_download'] = EoClient::proxyUrl($origin, $type, true, 'video');
+            $data['url'] = EoClient::proxyUrl($origin, $type, false, 'video');
         }
         if (!empty($data['cover'])) {
             $data['cover_origin'] = $data['cover'];
@@ -210,64 +212,6 @@ class App extends Plugin
         ]);
     }
 
-    /**
-     * POST /api/seedRefresh —— 铸好的游客 ck 推送到此处落盘（保留兼容，解析本身已不走本地 ck）。
-     * 复用 douyintool 的 runtime 文件，CI 只需往任一插件推，两边共用同一套 ck。
-     * body: {token, seeds:[...], hot_ac:{...}}
-     */
-    public function seedRefresh()
-    {
-        $expected = (string)config_get('svtool_seed_token', '');
-        if ($expected === '') return $this->fail('未配置 seed token，刷新接口已关闭');
-
-        $p = request()->param();
-        $token = (string)($p['token'] ?? '');
-        if ($token === '' || !hash_equals($expected, $token)) return $this->fail('token 不正确');
-
-        $seeds = $p['seeds'] ?? null;
-        if (!is_array($seeds) || !$seeds) return $this->fail('seeds 不能为空');
-        $valid = [];
-        foreach ($seeds as $s) {
-            if (!is_array($s)) continue;
-            if (empty($s['ttwid']) || empty($s['uifid'])) continue;
-            $valid[] = [
-                'id'       => (string)($s['id'] ?? ('seed' . count($valid))),
-                'ttwid'    => (string)$s['ttwid'],
-                'uifid'    => (string)$s['uifid'],
-                'svwebid'  => (string)($s['svwebid'] ?? 'verify_'),
-                'webid'    => (string)($s['webid'] ?? ''),
-                'created'  => (int)($s['created'] ?? time()),
-            ];
-        }
-        if (!$valid) return $this->fail('seeds 中没有可用的 ttwid/uifid');
-
-        $hotAc = $p['hot_ac'] ?? null;
-        $hot = null;
-        if (is_array($hotAc) && !empty($hotAc['nonce']) && !empty($hotAc['signature'])) {
-            $hot = [
-                'nonce'     => (string)$hotAc['nonce'],
-                'signature' => (string)$hotAc['signature'],
-                'created'   => (int)($hotAc['created'] ?? time()),
-            ];
-        }
-
-        $payload = [
-            'seeds'   => $valid,
-            'hot_ac'  => $hot,
-            'updated' => time(),
-        ];
-        try {
-            $dir = app()->getRootPath() . 'runtime';
-            if (!is_dir($dir)) @mkdir($dir, 0755, true);
-            $file = $dir . DIRECTORY_SEPARATOR . 'douyintool_seeds.json';
-            $tmp = $file . '.tmp';
-            file_put_contents($tmp, json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), LOCK_EX);
-            rename($tmp, $file);
-            return $this->ok(['count' => count($valid), 'updated' => $payload['updated']]);
-        } catch (Throwable $e) {
-            return $this->err($e);
-        }
-    }
 
     /**
      * POST /api/parse —— 分享链接/口令解析（走 EO 聚合 /api/parse）。
